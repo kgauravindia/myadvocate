@@ -66,37 +66,61 @@ try {
 } catch (Exception $e) {}
 
 try {
+    // Helper to deduplicate list by advocate ID
+    $dedupeList = function(array $list): array {
+        $out = [];
+        foreach ($list as $item) {
+            $id = (int)($item['id'] ?? 0);
+            if ($id > 0 && !isset($out[$id])) {
+                $out[$id] = $item;
+            }
+        }
+        return array_values($out);
+    };
+
     // 1. Pending Advocates (Require document / bar verification)
     $stmtPending = $db->query("
         SELECT a.*, bc.url_1 AS bc_verify_url, bc.name AS bc_name, bc.code AS bc_code 
         FROM advocate a 
-        LEFT JOIN bc ON (bc.id = a.bc_id OR (a.bc_id IS NULL AND bc.state_code = a.state_code)) 
+        LEFT JOIN bc ON bc.id = (
+            SELECT b.id FROM bc b 
+            WHERE b.id = a.bc_id OR (b.state_code = a.state_code AND a.state_code != '' AND a.state_code IS NOT NULL) 
+            LIMIT 1
+        )
         WHERE a.type = 'PENDING' 
         ORDER BY a.id DESC 
         LIMIT 8
     ");
-    $pendingAdvocatesList = $stmtPending->fetchAll(PDO::FETCH_ASSOC);
+    $pendingAdvocatesList = $dedupeList($stmtPending->fetchAll(PDO::FETCH_ASSOC));
 
     // 2. Active / Approved Advocates
     $stmtActive = $db->query("
         SELECT a.*, bc.url_1 AS bc_verify_url, bc.name AS bc_name, bc.code AS bc_code 
         FROM advocate a 
-        LEFT JOIN bc ON (bc.id = a.bc_id OR (a.bc_id IS NULL AND bc.state_code = a.state_code)) 
+        LEFT JOIN bc ON bc.id = (
+            SELECT b.id FROM bc b 
+            WHERE b.id = a.bc_id OR (b.state_code = a.state_code AND a.state_code != '' AND a.state_code IS NOT NULL) 
+            LIMIT 1
+        )
         WHERE (a.type = 'ACTIVE' OR a.type = 'VERIFIED' OR a.status = 'ACTIVE') 
         ORDER BY a.id DESC 
         LIMIT 8
     ");
-    $activeAdvocatesList = $stmtActive->fetchAll(PDO::FETCH_ASSOC);
+    $activeAdvocatesList = $dedupeList($stmtActive->fetchAll(PDO::FETCH_ASSOC));
 
     // 3. Recent General Registrations
     $stmtRecent = $db->query("
         SELECT a.*, bc.url_1 AS bc_verify_url, bc.name AS bc_name, bc.code AS bc_code 
         FROM advocate a 
-        LEFT JOIN bc ON (bc.id = a.bc_id OR (a.bc_id IS NULL AND bc.state_code = a.state_code)) 
+        LEFT JOIN bc ON bc.id = (
+            SELECT b.id FROM bc b 
+            WHERE b.id = a.bc_id OR (b.state_code = a.state_code AND a.state_code != '' AND a.state_code IS NOT NULL) 
+            LIMIT 1
+        )
         ORDER BY a.id DESC 
         LIMIT 8
     ");
-    $recentAdvocatesList = $stmtRecent->fetchAll(PDO::FETCH_ASSOC);
+    $recentAdvocatesList = $dedupeList($stmtRecent->fetchAll(PDO::FETCH_ASSOC));
 
     // 4. Recently Updated Advocates (Sub-2ms deferred indexed lookup)
     $upIds = $db->query("SELECT id FROM advocate WHERE updated_at IS NOT NULL ORDER BY updated_at DESC, id DESC LIMIT 8")->fetchAll(PDO::FETCH_COLUMN);
@@ -107,12 +131,18 @@ try {
             SELECT a.*, bc.url_1 AS bc_verify_url, bc.name AS bc_name, bc.code AS bc_code,
                    ad.last_update_summary, ad.last_updated_at AS profile_updated_at
             FROM advocate a 
-            LEFT JOIN bc ON (bc.id = a.bc_id OR (a.bc_id IS NULL AND bc.state_code = a.state_code)) 
-            LEFT JOIN advocate_data ad ON ad.advocate_id = a.id
+            LEFT JOIN bc ON bc.id = (
+                SELECT b.id FROM bc b 
+                WHERE b.id = a.bc_id OR (b.state_code = a.state_code AND a.state_code != '' AND a.state_code IS NOT NULL) 
+                LIMIT 1
+            )
+            LEFT JOIN advocate_data ad ON ad.id = (
+                SELECT MAX(d.id) FROM advocate_data d WHERE d.advocate_id = a.id
+            )
             WHERE a.id IN ($in)
             ORDER BY FIELD(a.id, $in)
         ");
-        $updatedAdvocatesList = $stmtUpdated->fetchAll(PDO::FETCH_ASSOC);
+        $updatedAdvocatesList = $dedupeList($stmtUpdated->fetchAll(PDO::FETCH_ASSOC));
     }
 } catch (Exception $e) {}
 

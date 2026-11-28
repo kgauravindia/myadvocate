@@ -262,19 +262,34 @@ try {
     $pageIds = [];
 }
 
-// Phase 2: Fetch detailed advocate row data for ONLY the current page's IDs
+// Phase 2: Fetch detailed advocate row data for ONLY the current page's IDs (Guaranteed Unique 1:1 Joins)
 $advocates = [];
 if (!empty($pageIds)) {
     $inClause = implode(',', array_map('intval', $pageIds));
     $dataSql = "SELECT a.*, bc.url_1 AS bc_verify_url, bc.name AS bc_name, bc.code AS bc_code,
                        ad.last_update_summary, ad.last_update_fields, ad.last_updated_at AS profile_updated_at, ad.update_history
                 FROM advocate a 
-                LEFT JOIN bc ON (bc.id = a.bc_id OR (a.bc_id IS NULL AND bc.state_code = a.state_code))
-                LEFT JOIN advocate_data ad ON ad.advocate_id = a.id
+                LEFT JOIN bc ON bc.id = (
+                    SELECT b.id FROM bc b 
+                    WHERE b.id = a.bc_id OR (b.state_code = a.state_code AND a.state_code != '' AND a.state_code IS NOT NULL) 
+                    LIMIT 1
+                )
+                LEFT JOIN advocate_data ad ON ad.id = (
+                    SELECT MAX(d.id) FROM advocate_data d WHERE d.advocate_id = a.id
+                )
                 WHERE a.id IN ($inClause)
                 ORDER BY FIELD(a.id, $inClause)";
     try {
-        $advocates = $db->query($dataSql)->fetchAll();
+        $rawAdvocates = $db->query($dataSql)->fetchAll(PDO::FETCH_ASSOC);
+        // Explicitly deduplicate by advocate ID in PHP to guarantee no row appears twice
+        $deduped = [];
+        foreach ($rawAdvocates as $row) {
+            $aid = (int)$row['id'];
+            if (!isset($deduped[$aid])) {
+                $deduped[$aid] = $row;
+            }
+        }
+        $advocates = array_values($deduped);
     } catch (Exception $e) {
         $advocates = [];
     }
