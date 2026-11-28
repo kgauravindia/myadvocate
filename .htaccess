@@ -79,7 +79,16 @@ RewriteRule ^hsn-sac/?$ search/hsn-sac.php [QSA,L]
 RewriteRule ^hsn/?$ search/hsn-sac.php [QSA,L]
 RewriteRule ^sac/?$ search/hsn-sac.php [QSA,L]
 
-# 8. Legal & Info Aliases
+# 8. Legal, Info & Resource Aliases
+RewriteRule ^aibe/?$ aibe.php [QSA,L]
+RewriteRule ^contact/?$ contact.php [QSA,L]
+RewriteRule ^faq/?$ faq.php [QSA,L]
+RewriteRule ^disclaimer/?$ disclaimer.php [QSA,L]
+RewriteRule ^state-bar-council/?$ state-bar-council.php [QSA,L]
+RewriteRule ^public-service-commission/?$ public-service-commission.php [QSA,L]
+RewriteRule ^bci-foreign-universities/?$ bci-foreign-universities.php [QSA,L]
+RewriteRule ^foreign-law-universities/?$ foreign-law-universities.php [QSA,L]
+RewriteRule ^law-colleges/?$ law-colleges.php [QSA,L]
 RewriteRule ^privacy/?$ privacy-policy.php [QSA,L]
 RewriteRule ^terms-and-conditions/?$ terms.php [QSA,L]
 RewriteRule ^refund-policy/?$ refund-policy.php [QSA,L]

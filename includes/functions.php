@@ -1530,3 +1530,188 @@ function timeAgo($timestamp): string {
     return 'just now';
 }
 
+/**
+ * Send an email via authenticated SMTP (Hostinger SSL:465) with native PHP mail() fallback
+ */
+function sendSystemEmail(string $toEmail, string $toName, string $subject, string $htmlBody, ?string $replyTo = null): array {
+    $toEmail = trim($toEmail);
+    if (!filter_var($toEmail, FILTER_VALIDATE_EMAIL)) {
+        return ['success' => false, 'error' => 'Invalid recipient email address: ' . htmlspecialchars($toEmail)];
+    }
+
+    $fromEmail = getSiteConfig('inst_email', 'help@myadv.in');
+    $fromPass = getSiteConfig('inst_email_password', 'Help@2024');
+    $fromName = getSiteConfig('inst_name', 'My Advocate');
+    $replyEmail = $replyTo ?: $fromEmail;
+
+    // 1. Attempt Authenticated SMTP via Hostinger SSL:465
+    $host = 'smtp.hostinger.com';
+    $port = 465;
+
+    $socket = @fsockopen('ssl://' . $host, $port, $errno, $errstr, 8);
+    if ($socket) {
+        $read = function($expectedCode) use ($socket) {
+            $res = '';
+            while ($line = fgets($socket, 512)) {
+                $res .= $line;
+                if (substr($line, 3, 1) === ' ') break;
+            }
+            $code = (int)substr($res, 0, 3);
+            return ($code === $expectedCode) ? $res : false;
+        };
+
+        if ($read(220)) {
+            fputs($socket, "EHLO myadv.in\r\n");
+            if ($read(250)) {
+                fputs($socket, "AUTH LOGIN\r\n");
+                if ($read(334)) {
+                    fputs($socket, base64_encode($fromEmail) . "\r\n");
+                    if ($read(334)) {
+                        fputs($socket, base64_encode($fromPass) . "\r\n");
+                        if ($read(235)) {
+                            fputs($socket, "MAIL FROM: <$fromEmail>\r\n");
+                            if ($read(250)) {
+                                fputs($socket, "RCPT TO: <$toEmail>\r\n");
+                                if ($read(250)) {
+                                    fputs($socket, "DATA\r\n");
+                                    if ($read(354)) {
+                                        $cleanToName = preg_replace('/[^\w\s.-]/', '', $toName) ?: 'User';
+                                        $headers = [
+                                            'Date: ' . date('r'),
+                                            'From: ' . $fromName . ' <' . $fromEmail . '>',
+                                            'To: ' . $cleanToName . ' <' . $toEmail . '>',
+                                            'Reply-To: ' . $replyEmail,
+                                            'Subject: =?UTF-8?B?' . base64_encode($subject) . '?=',
+                                            'Message-ID: <' . time() . '.' . bin2hex(random_bytes(6)) . '@myadv.in>',
+                                            'MIME-Version: 1.0',
+                                            'Content-Type: text/html; charset=UTF-8',
+                                            'Content-Transfer-Encoding: base64',
+                                            'X-Mailer: MyAdvocate/2.2.8'
+                                        ];
+
+                                        $payload = implode("\r\n", $headers) . "\r\n\r\n";
+                                        $payload .= chunk_split(base64_encode($htmlBody)) . "\r\n.\r\n";
+
+                                        fputs($socket, $payload);
+                                        if ($read(250)) {
+                                            fputs($socket, "QUIT\r\n");
+                                            fclose($socket);
+                                            return ['success' => true, 'transport' => 'SMTP (Hostinger SSL:465)'];
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        @fclose($socket);
+    }
+
+    // 2. Fallback to native PHP mail()
+    $cleanToName = preg_replace('/[^\w\s.-]/', '', $toName) ?: 'User';
+    $mailHeaders = [
+        'MIME-Version: 1.0',
+        'Content-Type: text/html; charset=UTF-8',
+        'From: ' . $fromName . ' <' . $fromEmail . '>',
+        'Reply-To: ' . $replyEmail,
+        'X-Mailer: MyAdvocate/2.2.8'
+    ];
+    $sent = @mail($toEmail, $subject, $htmlBody, implode("\r\n", $mailHeaders), "-f " . $fromEmail);
+    if ($sent) {
+        return ['success' => true, 'transport' => 'PHP mail()'];
+    }
+
+    return ['success' => false, 'error' => 'Unable to send email via SMTP or native mail(). Please check mail server connectivity.'];
+}
+
+/**
+ * Send official reply email to a user who submitted a contact inquiry or grievance
+ */
+function sendContactReplyEmail(array $contact, string $replyText, string $newStatus = 'RESOLVED'): array {
+    $toEmail = trim($contact['email'] ?? '');
+    $toName = trim($contact['name'] ?? 'Sir/Madam');
+    if (empty($toEmail)) {
+        return ['success' => false, 'error' => 'Contact record has no email address.'];
+    }
+
+    $subjectRaw = trim($contact['subject'] ?? '');
+    $subject = !empty($subjectRaw) ? "Re: " . $subjectRaw . " - My Advocate Support" : "Response to your inquiry - My Advocate Support";
+
+    $statusLabel = ($newStatus === 'RESOLVED') ? 'RESOLVED' : (($newStatus === 'PROCESSING') ? 'IN PROGRESS' : 'REVIEWED');
+    $statusColor = ($newStatus === 'RESOLVED') ? '#16a34a' : '#d97706';
+    $statusBg = ($newStatus === 'RESOLVED') ? '#dcfce7' : '#fef3c7';
+
+    $inquiryDate = !empty($contact['created_at']) ? date('d M Y, h:i A', strtotime($contact['created_at'])) : 'Recent';
+    $originalMessage = nl2br(htmlspecialchars($contact['message'] ?? ''));
+    $replyHtml = nl2br(htmlspecialchars($replyText));
+
+    $html = '<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>' . htmlspecialchars($subject) . '</title>
+<style>
+body { font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif; background-color: #f8fafc; color: #1e293b; margin: 0; padding: 0; }
+.container { max-width: 600px; margin: 20px auto; background: #ffffff; border-radius: 8px; border: 1px solid #e2e8f0; overflow: hidden; }
+.header { background: #0f172a; padding: 24px; text-align: center; border-bottom: 4px solid #c00000; }
+.header h1 { margin: 0; font-size: 20px; color: #ffffff; letter-spacing: 0.5px; }
+.content { padding: 28px 24px; }
+.badge { display: inline-block; padding: 4px 10px; border-radius: 4px; font-weight: bold; font-size: 12px; }
+.reply-box { background: #f0fdf4; border: 1px solid #bbf7d0; border-left: 4px solid #16a34a; border-radius: 6px; padding: 16px; margin: 18px 0; font-size: 15px; line-height: 1.6; color: #065f46; }
+.inquiry-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 14px; margin: 18px 0; font-size: 13px; color: #64748b; line-height: 1.5; }
+.footer { background: #f1f5f9; padding: 18px 24px; text-align: center; font-size: 12px; color: #64748b; border-top: 1px solid #e2e8f0; }
+.footer a { color: #c00000; text-decoration: none; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>MY <span style="color:#c00000;">ADVOCATE</span></h1>
+        <div style="color: #94a3b8; font-size: 12px; margin-top: 4px;">India\'s Premier Legal Information &amp; Advocate Directory</div>
+    </div>
+    <div class="content">
+        <p style="font-size: 16px; margin-top: 0;">Dear <strong>' . htmlspecialchars($toName) . '</strong>,</p>
+        <p style="font-size: 14px; line-height: 1.6; color: #334155;">
+            Thank you for contacting My Advocate Support. Our administrative team has reviewed your inquiry and updated its status:
+        </p>
+
+        <div style="margin: 14px 0;">
+            <span class="badge" style="background:' . $statusBg . '; color:' . $statusColor . ';">
+                Status: ' . $statusLabel . '
+            </span>
+        </div>
+
+        <div style="font-size: 13px; font-weight: bold; color: #0f172a; text-transform: uppercase; margin-top: 20px;">
+            Official Response from Support Team:
+        </div>
+        <div class="reply-box">
+            ' . $replyHtml . '
+        </div>
+
+        <div style="font-size: 12px; font-weight: bold; color: #64748b; text-transform: uppercase; margin-top: 24px;">
+            Your Original Inquiry (Received: ' . $inquiryDate . '):
+        </div>
+        <div class="inquiry-box">
+            ' . (!empty($subjectRaw) ? '<div style="font-weight: bold; color: #0f172a; margin-bottom: 6px;">Subject: ' . htmlspecialchars($subjectRaw) . '</div>' : '') . '
+            ' . $originalMessage . '
+        </div>
+
+        <p style="font-size: 13px; line-height: 1.5; color: #64748b; margin-bottom: 0;">
+            If you have any further questions or require additional assistance, please reply directly to this email or reach us at <a href="mailto:help@myadv.in" style="color:#c00000; font-weight:600;">help@myadv.in</a>.
+        </p>
+    </div>
+    <div class="footer">
+        <div><strong>My Advocate (myadv.in)</strong> &bull; Legal Directory &amp; Support</div>
+        <div style="margin-top: 4px;">Email: <a href="mailto:help@myadv.in">help@myadv.in</a> | Helpline: +91 9431426600</div>
+        <div style="margin-top: 8px; font-size: 11px; color: #94a3b8;">This is an official communication regarding your submission on <a href="https://myadv.in">https://myadv.in</a>.</div>
+    </div>
+</div>
+</body>
+</html>';
+
+    return sendSystemEmail($toEmail, $toName, $subject, $html);
+}
+
