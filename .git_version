@@ -1,8 +1,8 @@
 {
-  "commit": "8db23f4",
+  "commit": "3f14fcb",
   "branch": "main",
   "author": "kgauravindia",
-  "date": "2026-11-28 10:34:45",
-  "message": "Update index.php with BCI Foreign Universities and live stats, configure Indian Standard Time, and modernize admin UI",
-  "updated_at": "2026-11-28 10:34:45"
+  "date": "2026-11-28 20:10:00",
+  "message": "Update brand name from MyAdv India to My Advocate in contact page",
+  "updated_at": "2026-11-28 20:10:00"
 }
