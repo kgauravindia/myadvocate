@@ -81,7 +81,7 @@ $supportEmail = getSiteConfig('inst_email', 'help@myadv.in');
                     Corporate Office
                 </div>
                 <div style="font-size: 1.05rem; font-weight: 800; color: var(--primary); margin-bottom: 0.25rem;">
-                    MyAdv India
+                    My Advocate
                 </div>
                 <div style="font-size: 0.8125rem; color: var(--text-muted); line-height: 1.4; margin-bottom: 0.35rem;">
                     Prabhunath Nagar
@@ -179,7 +179,7 @@ $supportEmail = getSiteConfig('inst_email', 'help@myadv.in');
             <!-- Responsive Google Maps Embed -->
             <div style="position: relative; width: 100%; height: 320px; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border-color); background: #e2e8f0; margin-bottom: 1rem;">
                 <iframe 
-                    title="MyAdv India Location"
+                    title="My Advocate Location"
                     src="https://www.google.com/maps/embed?origin=mfe&amp;pb=!1m3!2m1!1s25.7938085,84.7476062!6i17!3m1!1sen!5m1!1sen" 
                     width="100%" 
                     height="100%" 
@@ -193,7 +193,7 @@ $supportEmail = getSiteConfig('inst_email', 'help@myadv.in');
             <!-- Address & Navigation Card -->
             <div style="background: #f8fafc; border: 1px solid var(--border-color); border-radius: var(--radius); padding: 0.85rem 1rem; font-size: 0.8125rem;">
                 <div style="font-weight: 800; color: var(--primary); margin-bottom: 0.25rem;">
-                    MyAdv India &bull; Corporate Office
+                    My Advocate &bull; Corporate Office
                 </div>
                 <div style="color: var(--text-muted); line-height: 1.5; margin-bottom: 0.5rem;">
                     Prabhunath Nagar
