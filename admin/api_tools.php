@@ -3,8 +3,8 @@
 $pageTitle = "Legal & Financial API Tools";
 require_once __DIR__ . '/includes/admin_header.php';
 
-$apiKey = defined('OLAW_API_KEY') ? OLAW_API_KEY : 'OLAW_D776A66967200383A932';
-$apiUrl = defined('OLAW_API_URL') ? OLAW_API_URL : 'https://olaw.in/api.php';
+$apiKey = function_exists('getSiteConfig') ? getSiteConfig('olaw_api_key', defined('OLAW_API_KEY') ? OLAW_API_KEY : 'OLAW_BBA1E47D21A4A044BC6F') : (defined('OLAW_API_KEY') ? OLAW_API_KEY : 'OLAW_BBA1E47D21A4A044BC6F');
+$apiUrl = function_exists('getSiteConfig') ? getSiteConfig('olaw_api_url', defined('OLAW_API_URL') ? OLAW_API_URL : 'https://olaw.in/api.php') : (defined('OLAW_API_URL') ? OLAW_API_URL : 'https://olaw.in/api.php');
 
 // Helper function to call OLAW API
 function callOlawApi($params) {

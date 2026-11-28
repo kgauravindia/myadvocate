@@ -34,7 +34,7 @@ define('APP_URL', (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? "htt
 define('APP_VERSION', '2.2.8');
 
 // External API Integration (olaw.in)
-define('OLAW_API_KEY', 'OLAW_D776A66967200383A932');
+define('OLAW_API_KEY', 'OLAW_BBA1E47D21A4A044BC6F');
 define('OLAW_API_URL', 'https://olaw.in/api.php');
 
 // SMS Gateway Integration (from myadvindia)

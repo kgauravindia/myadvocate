@@ -46,7 +46,7 @@ function setAdminConfig($name, $value) {
 }
 
 // Fallback defaults for external API
-$defaultOlawKey = defined('OLAW_API_KEY') ? OLAW_API_KEY : 'OLAW_D776A66967200383A932';
+$defaultOlawKey = defined('OLAW_API_KEY') ? OLAW_API_KEY : 'OLAW_BBA1E47D21A4A044BC6F';
 $defaultOlawUrl = defined('OLAW_API_URL') ? OLAW_API_URL : 'https://olaw.in/api.php';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -289,7 +289,7 @@ if ($canShellExec && is_dir($repoRoot . '/.git')) {
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
                 <div class="filter-group">
                     <label class="filter-label">OLAW API Key</label>
-                    <input type="text" name="olaw_api_key" class="filter-input" value="<?= sanitize($olawApiKey) ?>" placeholder="OLAW_D776A66967200383A932" required>
+                    <input type="text" name="olaw_api_key" class="filter-input" value="<?= sanitize($olawApiKey) ?>" placeholder="OLAW_BBA1E47D21A4A044BC6F" required>
                 </div>
                 <div class="filter-group">
                     <label class="filter-label">OLAW API Endpoint URL</label>
