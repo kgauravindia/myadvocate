@@ -105,7 +105,7 @@ $supportEmail = getSiteConfig('inst_email', 'help@myadv.in');
                     BCI Norms Compliant
                 </div>
                 <div style="font-size: 0.8125rem; color: var(--text-muted); line-height: 1.4;">
-                    Inquiries and profile updates are addressed within 24 to 48 business hours.
+                    Inquiries and profile updates are addressed within 7 working days.
                 </div>
             </div>
         </div>
