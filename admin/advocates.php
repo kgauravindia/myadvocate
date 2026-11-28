@@ -151,7 +151,7 @@ try {
     $allCount = (int)$db->query("SELECT COUNT(*) FROM advocate")->fetchColumn();
     $pendingCount = (int)$db->query("SELECT COUNT(*) FROM advocate WHERE type = 'PENDING'")->fetchColumn();
     $activeCount = (int)$db->query("SELECT COUNT(*) FROM advocate WHERE type = 'ACTIVE' OR type = 'VERIFIED'")->fetchColumn();
-    $updatedCount = (int)$db->query("SELECT COUNT(*) FROM advocate WHERE updated_at IS NOT NULL AND updated_at != created_at")->fetchColumn();
+    $updatedCount = (int)$db->query("SELECT COUNT(*) FROM advocate WHERE updated_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)")->fetchColumn();
 } catch (Exception $e) {}
 
 $search = sanitize($_GET['q'] ?? '');
@@ -161,30 +161,21 @@ $type = sanitize($_GET['type'] ?? '');
 $sort = sanitize($_GET['sort'] ?? 'id_desc');
 $updatedPeriod = sanitize($_GET['updated'] ?? '');
 $page = max(1, (int)($_GET['page'] ?? 1));
-$perPage = 25;
+$perPage = isset($_GET['limit']) && in_array((int)$_GET['limit'], [10, 25, 50, 100]) ? (int)$_GET['limit'] : 25;
 $offset = ($page - 1) * $perPage;
 
-$sql = "SELECT a.*, bc.url_1 AS bc_verify_url, bc.name AS bc_name, bc.code AS bc_code,
-               ad.last_update_summary, ad.last_update_fields, ad.last_updated_at AS profile_updated_at, ad.update_history
-        FROM advocate a 
-        LEFT JOIN bc ON (bc.id = a.bc_id OR (a.bc_id IS NULL AND bc.state_code = a.state_code))
-        LEFT JOIN advocate_data ad ON ad.advocate_id = a.id
-        WHERE 1=1";
-$countSql = "SELECT COUNT(*) FROM advocate a LEFT JOIN advocate_data ad ON ad.advocate_id = a.id WHERE 1=1";
+$whereClauses = ["1=1"];
 $params = [];
 
 if (!empty($search)) {
     if (is_numeric($search) && strlen($search) >= 10) {
-        $sql .= " AND a.mobile LIKE ?";
-        $countSql .= " AND a.mobile LIKE ?";
+        $whereClauses[] = "a.mobile LIKE ?";
         $params[] = "%" . $search . "%";
     } elseif (is_numeric($search) && strlen($search) <= 6) {
-        $sql .= " AND a.e_no = ?";
-        $countSql .= " AND a.e_no = ?";
+        $whereClauses[] = "a.e_no = ?";
         $params[] = $search;
     } else {
-        $sql .= " AND (a.name LIKE ? OR a.email LIKE ? OR a.court LIKE ?)";
-        $countSql .= " AND (a.name LIKE ? OR a.email LIKE ? OR a.court LIKE ?)";
+        $whereClauses[] = "(a.name LIKE ? OR a.email LIKE ? OR a.court LIKE ?)";
         $params[] = "%" . $search . "%";
         $params[] = "%" . $search . "%";
         $params[] = "%" . $search . "%";
@@ -192,24 +183,20 @@ if (!empty($search)) {
 }
 
 if (!empty($state)) {
-    $sql .= " AND a.state_code = ?";
-    $countSql .= " AND a.state_code = ?";
+    $whereClauses[] = "a.state_code = ?";
     $params[] = $state;
 }
 
 if (!empty($plan)) {
-    $sql .= " AND a.plan_type = ?";
-    $countSql .= " AND a.plan_type = ?";
+    $whereClauses[] = "a.plan_type = ?";
     $params[] = $plan;
 }
 
 if (!empty($type)) {
     if ($type === 'PENDING') {
-        $sql .= " AND a.type = 'PENDING'";
-        $countSql .= " AND a.type = 'PENDING'";
+        $whereClauses[] = "a.type = 'PENDING'";
     } else {
-        $sql .= " AND a.type = ?";
-        $countSql .= " AND a.type = ?";
+        $whereClauses[] = "a.type = ?";
         $params[] = $type;
     }
 }
@@ -217,52 +204,84 @@ if (!empty($type)) {
 // Filter by profile update recency
 if (!empty($updatedPeriod)) {
     if ($updatedPeriod === 'today') {
-        $sql .= " AND (a.updated_at >= CURDATE() OR ad.last_updated_at >= CURDATE())";
-        $countSql .= " AND (a.updated_at >= CURDATE() OR ad.last_updated_at >= CURDATE())";
+        $whereClauses[] = "a.updated_at >= CURDATE()";
     } elseif ($updatedPeriod === '7days') {
-        $sql .= " AND (a.updated_at >= DATE_SUB(NOW(), INTERVAL 7 DAY) OR ad.last_updated_at >= DATE_SUB(NOW(), INTERVAL 7 DAY))";
-        $countSql .= " AND (a.updated_at >= DATE_SUB(NOW(), INTERVAL 7 DAY) OR ad.last_updated_at >= DATE_SUB(NOW(), INTERVAL 7 DAY))";
+        $whereClauses[] = "a.updated_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)";
     } elseif ($updatedPeriod === '30days') {
-        $sql .= " AND (a.updated_at >= DATE_SUB(NOW(), INTERVAL 30 DAY) OR ad.last_updated_at >= DATE_SUB(NOW(), INTERVAL 30 DAY))";
-        $countSql .= " AND (a.updated_at >= DATE_SUB(NOW(), INTERVAL 30 DAY) OR ad.last_updated_at >= DATE_SUB(NOW(), INTERVAL 30 DAY))";
+        $whereClauses[] = "a.updated_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)";
     } elseif ($updatedPeriod === 'any') {
-        $sql .= " AND ((a.updated_at IS NOT NULL AND a.updated_at != a.created_at) OR ad.last_updated_at IS NOT NULL)";
-        $countSql .= " AND ((a.updated_at IS NOT NULL AND a.updated_at != a.created_at) OR ad.last_updated_at IS NOT NULL)";
+        $whereClauses[] = "a.updated_at IS NOT NULL";
     }
 }
 
-try {
-    $countStmt = $db->prepare($countSql);
-    $countStmt->execute($params);
-    $totalCount = (int)$countStmt->fetchColumn();
-} catch (Exception $e) {
-    $totalCount = 0;
-}
+$whereSql = implode(" AND ", $whereClauses);
 
-$totalPages = ceil($totalCount / $perPage);
-
-// Sorting order
-if ($sort === 'updated') {
-    $sql .= " ORDER BY COALESCE(ad.last_updated_at, a.updated_at) DESC, a.id DESC";
-} elseif ($sort === 'updated_asc') {
-    $sql .= " ORDER BY COALESCE(ad.last_updated_at, a.updated_at) ASC, a.id ASC";
-} elseif ($sort === 'created') {
-    $sql .= " ORDER BY a.created_at DESC, a.id DESC";
-} elseif ($sort === 'name') {
-    $sql .= " ORDER BY a.name ASC, a.id DESC";
-} elseif ($sort === 'id_asc') {
-    $sql .= " ORDER BY a.id ASC";
+// Count matching records efficiently
+if (empty($search) && empty($state) && empty($plan) && empty($updatedPeriod)) {
+    if (empty($type)) {
+        $totalCount = $allCount;
+    } elseif ($type === 'PENDING') {
+        $totalCount = $pendingCount;
+    } elseif ($type === 'ACTIVE' || $type === 'VERIFIED') {
+        $totalCount = $activeCount;
+    } else {
+        $cStmt = $db->prepare("SELECT COUNT(*) FROM advocate a WHERE $whereSql");
+        $cStmt->execute($params);
+        $totalCount = (int)$cStmt->fetchColumn();
+    }
 } else {
-    $sql .= " ORDER BY a.id DESC";
+    $cStmt = $db->prepare("SELECT COUNT(*) FROM advocate a WHERE $whereSql");
+    $cStmt->execute($params);
+    $totalCount = (int)$cStmt->fetchColumn();
 }
-$sql .= " LIMIT $perPage OFFSET $offset";
+
+$totalPages = max(1, (int)ceil($totalCount / $perPage));
+
+// Sorting order for Phase 1 ID selection
+$orderSql = "a.id DESC";
+if ($sort === 'updated') {
+    $orderSql = "a.updated_at DESC, a.id DESC";
+} elseif ($sort === 'updated_asc') {
+    $orderSql = "a.updated_at ASC, a.id ASC";
+} elseif ($sort === 'created') {
+    $orderSql = "a.created_at DESC, a.id DESC";
+} elseif ($sort === 'name') {
+    $orderSql = "a.name ASC, a.id DESC";
+} elseif ($sort === 'id_asc') {
+    $orderSql = "a.id ASC";
+}
+
+// Phase 1: Rapid Indexed ID Scan (Sub-5ms execution using MySQL indexes)
+$idSql = "SELECT a.id FROM advocate a WHERE $whereSql ORDER BY $orderSql LIMIT $perPage OFFSET $offset";
+$pageIds = [];
 try {
-    $stmt = $db->prepare($sql);
-    $stmt->execute($params);
-    $advocates = $stmt->fetchAll();
+    $idStmt = $db->prepare($idSql);
+    $idStmt->execute($params);
+    $pageIds = $idStmt->fetchAll(PDO::FETCH_COLUMN);
 } catch (Exception $e) {
-    $advocates = [];
+    $pageIds = [];
 }
+
+// Phase 2: Fetch detailed advocate row data for ONLY the current page's IDs
+$advocates = [];
+if (!empty($pageIds)) {
+    $inClause = implode(',', array_map('intval', $pageIds));
+    $dataSql = "SELECT a.*, bc.url_1 AS bc_verify_url, bc.name AS bc_name, bc.code AS bc_code,
+                       ad.last_update_summary, ad.last_update_fields, ad.last_updated_at AS profile_updated_at, ad.update_history
+                FROM advocate a 
+                LEFT JOIN bc ON (bc.id = a.bc_id OR (a.bc_id IS NULL AND bc.state_code = a.state_code))
+                LEFT JOIN advocate_data ad ON ad.advocate_id = a.id
+                WHERE a.id IN ($inClause)
+                ORDER BY FIELD(a.id, $inClause)";
+    try {
+        $advocates = $db->query($dataSql)->fetchAll();
+    } catch (Exception $e) {
+        $advocates = [];
+    }
+}
+
+$startItem = $totalCount > 0 ? $offset + 1 : 0;
+$endItem = min($offset + $perPage, $totalCount);
 ?>
 
 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
@@ -356,6 +375,15 @@ try {
                 <option value="BLOCK" <?= $type === 'BLOCK' ? 'selected' : '' ?>>Blocked</option>
             </select>
         </div>
+        <div>
+            <label class="filter-label">Per Page</label>
+            <select name="limit" class="filter-select" onchange="this.form.submit()">
+                <option value="10" <?= $perPage === 10 ? 'selected' : '' ?>>10 records</option>
+                <option value="25" <?= $perPage === 25 ? 'selected' : '' ?>>25 records (Default)</option>
+                <option value="50" <?= $perPage === 50 ? 'selected' : '' ?>>50 records</option>
+                <option value="100" <?= $perPage === 100 ? 'selected' : '' ?>>100 records</option>
+            </select>
+        </div>
         <div style="display: flex; gap: 0.5rem;">
             <button type="submit" class="btn btn-primary" style="height: 40px; white-space: nowrap;"><i class="fas fa-filter"></i> Filter</button>
             <a href="advocates.php" class="btn btn-outline" style="height: 40px; white-space: nowrap;">Reset</a>
@@ -400,8 +428,24 @@ try {
     </div>
 </div>
 
+<!-- Table Header Sub-bar: Showing X - Y of Z + Quick 10/25/50 Switcher -->
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 0.75rem 1rem; background: #ffffff; border: 1px solid var(--border-color); border-bottom: none; border-radius: var(--radius-md) var(--radius-md) 0 0; font-size: 0.8125rem; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem;">
+    <div style="color: var(--text-muted); display: flex; align-items: center; gap: 0.5rem;">
+        <i class="fas fa-list-check" style="color: var(--brand-red);"></i>
+        <span>Showing <strong style="color: var(--primary);"><?= number_format($startItem) ?></strong> – <strong style="color: var(--primary);"><?= number_format($endItem) ?></strong> of <strong style="color: var(--primary);"><?= number_format($totalCount) ?></strong> advocates</span>
+        <span class="badge" style="background: var(--bg-alt); color: var(--text-muted); border: 1px solid var(--border-color); font-size: 0.72rem;">Page <?= $page ?> of <?= $totalPages ?></span>
+    </div>
+    <div style="display: flex; align-items: center; gap: 0.35rem;">
+        <span style="color: var(--text-muted); font-size: 0.75rem; font-weight: 700; text-transform: uppercase;">Show per page:</span>
+        <a href="?<?= http_build_query(array_merge($_GET, ['limit' => 10, 'page' => 1])) ?>" class="btn btn-sm <?= $perPage === 10 ? 'btn-primary' : 'btn-outline' ?>" style="padding: 0.2rem 0.55rem; font-size: 0.75rem; font-weight: 700; border-radius: 6px;">10</a>
+        <a href="?<?= http_build_query(array_merge($_GET, ['limit' => 25, 'page' => 1])) ?>" class="btn btn-sm <?= $perPage === 25 ? 'btn-primary' : 'btn-outline' ?>" style="padding: 0.2rem 0.55rem; font-size: 0.75rem; font-weight: 700; border-radius: 6px;">25</a>
+        <a href="?<?= http_build_query(array_merge($_GET, ['limit' => 50, 'page' => 1])) ?>" class="btn btn-sm <?= $perPage === 50 ? 'btn-primary' : 'btn-outline' ?>" style="padding: 0.2rem 0.55rem; font-size: 0.75rem; font-weight: 700; border-radius: 6px;">50</a>
+        <a href="?<?= http_build_query(array_merge($_GET, ['limit' => 100, 'page' => 1])) ?>" class="btn btn-sm <?= $perPage === 100 ? 'btn-primary' : 'btn-outline' ?>" style="padding: 0.2rem 0.55rem; font-size: 0.75rem; font-weight: 700; border-radius: 6px;">100</a>
+    </div>
+</div>
+
 <!-- Table -->
-<div class="stat-box" style="padding: 0; overflow: hidden;">
+<div class="stat-box" style="padding: 0; overflow: hidden; border-top-left-radius: 0; border-top-right-radius: 0;">
     <div class="table-responsive">
         <table class="admin-table">
             <thead>

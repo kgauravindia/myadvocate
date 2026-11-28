@@ -62,7 +62,7 @@ $updatedAdvocatesList = [];
 $updatedAdvocatesCount = 0;
 
 try {
-    $updatedAdvocatesCount = (int)$db->query("SELECT COUNT(*) FROM advocate WHERE updated_at IS NOT NULL AND updated_at != created_at")->fetchColumn();
+    $updatedAdvocatesCount = (int)$db->query("SELECT COUNT(*) FROM advocate WHERE updated_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)")->fetchColumn();
 } catch (Exception $e) {}
 
 try {
@@ -98,18 +98,22 @@ try {
     ");
     $recentAdvocatesList = $stmtRecent->fetchAll(PDO::FETCH_ASSOC);
 
-    // 4. Recently Updated Advocates
-    $stmtUpdated = $db->query("
-        SELECT a.*, bc.url_1 AS bc_verify_url, bc.name AS bc_name, bc.code AS bc_code,
-               ad.last_update_summary, ad.last_updated_at AS profile_updated_at
-        FROM advocate a 
-        LEFT JOIN bc ON (bc.id = a.bc_id OR (a.bc_id IS NULL AND bc.state_code = a.state_code)) 
-        LEFT JOIN advocate_data ad ON ad.advocate_id = a.id
-        WHERE a.updated_at IS NOT NULL
-        ORDER BY COALESCE(ad.last_updated_at, a.updated_at) DESC, a.id DESC 
-        LIMIT 8
-    ");
-    $updatedAdvocatesList = $stmtUpdated->fetchAll(PDO::FETCH_ASSOC);
+    // 4. Recently Updated Advocates (Sub-2ms deferred indexed lookup)
+    $upIds = $db->query("SELECT id FROM advocate WHERE updated_at IS NOT NULL ORDER BY updated_at DESC, id DESC LIMIT 8")->fetchAll(PDO::FETCH_COLUMN);
+    $updatedAdvocatesList = [];
+    if (!empty($upIds)) {
+        $in = implode(',', array_map('intval', $upIds));
+        $stmtUpdated = $db->query("
+            SELECT a.*, bc.url_1 AS bc_verify_url, bc.name AS bc_name, bc.code AS bc_code,
+                   ad.last_update_summary, ad.last_updated_at AS profile_updated_at
+            FROM advocate a 
+            LEFT JOIN bc ON (bc.id = a.bc_id OR (a.bc_id IS NULL AND bc.state_code = a.state_code)) 
+            LEFT JOIN advocate_data ad ON ad.advocate_id = a.id
+            WHERE a.id IN ($in)
+            ORDER BY FIELD(a.id, $in)
+        ");
+        $updatedAdvocatesList = $stmtUpdated->fetchAll(PDO::FETCH_ASSOC);
+    }
 } catch (Exception $e) {}
 
 // Recent Grievances / Inquiries

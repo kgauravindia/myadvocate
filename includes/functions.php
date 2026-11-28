@@ -1187,6 +1187,10 @@ function recordAdvocateProfileUpdate(int $advocateId, array|string $changes, str
             $summary,
             $historyJson
         ]);
+        
+        // Touch advocate.updated_at so indexed sorts/searches are always synchronized
+        $touchAdv = $db->prepare("UPDATE advocate SET updated_at = NOW() WHERE id = ?");
+        $touchAdv->execute([$advocateId]);
     } catch (Exception $e) {}
 }
 
