@@ -5,4 +5,56 @@ Disallow: /opex/
 Disallow: /ais/
 Disallow: /config/
 
+# Content Signals (AI Agent & Content Usage Directives)
+Content-Signal: search=yes, ai-train=no
+
+# Explicitly allow AI Agent Crawlers and LLM Search Bots
+User-agent: GPTBot
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+
+User-agent: AnthropicAI
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+
+User-agent: Applebot-Extended
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+
+User-agent: CCBot
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+
+User-agent: Bytespider
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+
 Sitemap: https://myadv.in/sitemap.xml
+# AI Agent Documentation
+# https://myadv.in/llms.txt
+# https://myadv.in/.well-known/mcp/server-card.json

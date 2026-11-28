@@ -9,6 +9,40 @@ RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 # 2. Prevent Directory Listing
 Options -Indexes
 
+# 2.1 Allowlist AI Agent User-Agents in WAF / mod_rewrite
+<IfModule mod_rewrite.c>
+    RewriteCond %{HTTP_USER_AGENT} (GPTBot|ChatGPT|ClaudeBot|AnthropicAI|Claude-Web|PerplexityBot|Google-Extended|Applebot-Extended|cohere-ai|Omgilibot|FacebookBot|Diffbot|Bytespider|CCBot|Agent|AI-Agent) [NC]
+    RewriteRule ^ - [E=AI_AGENT:1]
+</IfModule>
+
+# 2.2 Direct pass-through for .well-known directory & LLM text manifests
+<IfModule mod_rewrite.c>
+    RewriteRule ^\.well-known/.*$ - [L]
+    RewriteRule ^llms(-full)?\.txt$ - [L]
+</IfModule>
+
+# 2.3 MIME types & Headers for AI Agent Resources
+<IfModule mod_headers.c>
+    # RFC 8288 Link header advertising llms.txt, markdown alternate & MCP server card
+    <FilesMatch "^(index\.php)?$">
+        Header set Link "</llms.txt>; rel=\"describedby\", </?format=markdown>; rel=\"alternate\"; type=\"text/markdown\", </.well-known/mcp/server-card.json>; rel=\"service-desc\""
+    </FilesMatch>
+</IfModule>
+
+<Files "server-card.json">
+    <IfModule mod_headers.c>
+        Header set Content-Type "application/json; charset=utf-8"
+        Header set Access-Control-Allow-Origin "*"
+    </IfModule>
+</Files>
+
+<FilesMatch "^llms(-full)?\.txt$">
+    <IfModule mod_headers.c>
+        Header set Content-Type "text/markdown; charset=utf-8"
+        Header set Access-Control-Allow-Origin "*"
+    </IfModule>
+</FilesMatch>
+
 # 3. Explicitly pass-through external app folders
 RewriteRule ^(opex|ais|app|upload|assets|admin)(/.*)?$ - [L]
 

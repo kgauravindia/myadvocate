@@ -15,9 +15,35 @@
                             MY <span style="color: var(--brand-red);">ADVOCATE</span>
                         </span>
                     </div>
-                    <p style="color: var(--text-muted); font-size: 0.875rem; line-height: 1.6; margin-bottom: 1.25rem;">
+                    <p style="color: var(--text-muted); font-size: 0.875rem; line-height: 1.6; margin-bottom: 1rem;">
                         India's digital advocate directory, Bare Acts repository, and legal assistance platform.
                     </p>
+
+                    <!-- Machine-readable & Direct Contact Details (AI Agent Ready) -->
+                    <div class="footer-contact" style="margin-bottom: 1.25rem; font-size: 0.8125rem; line-height: 1.6; color: var(--text-muted);" itemscope itemtype="https://schema.org/PostalAddress">
+                        <div style="display: flex; align-items: flex-start; gap: 0.5rem; margin-bottom: 0.35rem;">
+                            <i class="fas fa-location-dot" style="color: var(--brand-red); margin-top: 3px; font-size: 0.8rem; width: 14px; text-align: center;"></i>
+                            <span>
+                                <span itemprop="streetAddress"><?= sanitize(getSiteConfig('inst_address1', 'Salempur')) ?>, <?= sanitize(getSiteConfig('inst_address2', 'High Court Enclave')) ?></span>, 
+                                <span itemprop="addressLocality">New Delhi</span>, 
+                                <span itemprop="postalCode">110001</span>, 
+                                <span itemprop="addressCountry">IN</span>
+                            </span>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem;">
+                            <i class="fas fa-phone" style="color: var(--brand-red); font-size: 0.8rem; width: 14px; text-align: center;"></i>
+                            <a href="tel:<?= preg_replace('/[^0-9+]/', '', getSiteConfig('inst_contact', '+919431426600')) ?>" style="color: inherit; text-decoration: none; font-weight: 500;" itemprop="telephone">
+                                +91 <?= sanitize(getSiteConfig('inst_contact', '9431426600')) ?>
+                            </a>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 0.5rem;">
+                            <i class="fas fa-envelope" style="color: var(--brand-red); font-size: 0.8rem; width: 14px; text-align: center;"></i>
+                            <a href="mailto:<?= sanitize(getSiteConfig('inst_email', 'help@myadv.in')) ?>" style="color: inherit; text-decoration: none; font-weight: 500;" itemprop="email">
+                                <?= sanitize(getSiteConfig('inst_email', 'help@myadv.in')) ?>
+                            </a>
+                        </div>
+                    </div>
+
                     <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
                         <?php if ($fb = getSiteConfig('facebook', 'https://facebook.com/MyAdvocateAI')): ?>
                             <a href="<?= sanitize($fb) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" style="width: 34px; height: 34px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; color: #1877f2;" title="Facebook"><i class="fab fa-facebook-f"></i></a>
@@ -76,6 +102,8 @@
                         <li><a href="state-bar-council"><i class="fas fa-scale-unbalanced" style="font-size: 0.75rem; color: var(--brand-red);"></i> State Bar Councils</a></li>
                         <li><a href="public-service-commission"><i class="fas fa-landmark-flag" style="font-size: 0.75rem; color: var(--brand-red);"></i> Public Service Commissions</a></li>
                         <li><a href="faq"><i class="fas fa-circle-question" style="font-size: 0.75rem; color: var(--brand-red);"></i> FAQs &amp; Help</a></li>
+                        <li><a href="mailto:<?= sanitize(getSiteConfig('inst_email', 'help@myadv.in')) ?>"><i class="fas fa-envelope" style="font-size: 0.75rem; color: var(--brand-red);"></i> <?= sanitize(getSiteConfig('inst_email', 'help@myadv.in')) ?></a></li>
+                        <li><a href="tel:<?= preg_replace('/[^0-9+]/', '', getSiteConfig('inst_contact', '+919431426600')) ?>"><i class="fas fa-phone" style="font-size: 0.75rem; color: var(--brand-red);"></i> +91 <?= sanitize(getSiteConfig('inst_contact', '9431426600')) ?></a></li>
                     </ul>
                 </div>
             </div>

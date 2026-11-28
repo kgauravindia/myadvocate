@@ -11,6 +11,7 @@ if (!$con) {
     die("Unable to Connect, Check Connection Parameters: " . mysqli_connect_error());
 }
 mysqli_query($con, "SET character_set_results = 'utf8', character_set_client = 'utf8', character_set_connection = 'utf8', character_set_database = 'utf8', character_set_server = 'utf8'");
+@mysqli_query($con, "SET time_zone = '+05:30'");
 /*-------------- DUMMY DATA------------------------*/
 //$user_id =1;
 

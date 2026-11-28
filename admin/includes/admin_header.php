@@ -32,7 +32,7 @@ try {
     <!-- Fonts & FontAwesome -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     
     <!-- Favicon & Touch Icons -->
@@ -54,20 +54,33 @@ try {
 
     <style>
         :root {
+            --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            --font-heading: 'Outfit', 'Plus Jakarta Sans', sans-serif;
             --admin-sidebar-bg: #ffffff;
             --admin-sidebar-border: #e2e8f0;
             --admin-topbar-bg: #ffffff;
             --admin-bg: #f8fafc;
+        }
+        body, input, select, textarea, button, table {
+            font-family: var(--font-body);
         }
         body {
             background-color: var(--admin-bg);
             margin: 0;
             padding: 0;
             font-family: var(--font-body);
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+            letter-spacing: -0.011em;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            font-family: var(--font-heading);
+            letter-spacing: -0.02em;
         }
         .admin-layout {
             display: grid;
-            grid-template-columns: 260px 1fr;
+            grid-template-columns: 235px 1fr;
             min-height: 100vh;
         }
         .admin-sidebar {
@@ -81,7 +94,14 @@ try {
             top: 0;
             height: 100vh;
             overflow-y: auto;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
             box-shadow: 2px 0 10px rgba(0,0,0,0.02);
+        }
+        .admin-sidebar::-webkit-scrollbar {
+            display: none;
+            width: 0;
+            height: 0;
         }
         .admin-sidebar-header {
             padding: 1.25rem 1.25rem 1rem;
@@ -173,8 +193,9 @@ try {
             box-shadow: 0 1px 3px rgba(0,0,0,0.05);
         }
         .admin-main {
-            padding: 2rem 1.75rem;
+            padding: 1.25rem 1rem;
             flex: 1;
+            min-width: 0;
         }
         .table-responsive {
             width: 100%;
@@ -182,27 +203,37 @@ try {
             border-radius: var(--radius-md);
             border: 1px solid var(--border-color);
             background: #ffffff;
+            scrollbar-width: thin;
+        }
+        .table-responsive::-webkit-scrollbar {
+            height: 6px;
+        }
+        .table-responsive::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
         }
         .admin-table {
             width: 100%;
             border-collapse: collapse;
-            font-size: 0.875rem;
+            font-size: 0.8125rem;
         }
         .admin-table th {
             background: #111827;
             color: #ffffff;
             text-align: left;
-            padding: 0.85rem 1rem;
+            padding: 0.6rem 0.65rem;
             font-weight: 700;
             font-family: var(--font-heading);
             letter-spacing: 0.02em;
             white-space: nowrap;
+            font-size: 0.78rem;
         }
         .admin-table td {
-            padding: 0.85rem 1rem;
+            padding: 0.5rem 0.65rem;
             border-bottom: 1px solid var(--border-color);
             color: var(--text-main);
             vertical-align: middle;
+            font-size: 0.8125rem;
         }
         .admin-table tr:hover {
             background: #fffdf5;
@@ -534,7 +565,7 @@ try {
                 </div>
             </div>
             <div style="display: flex; gap: 0.5rem;">
-                <a href="../" target="_blank" class="btn btn-outline btn-sm" style="flex: 1; padding: 0.35rem 0.5rem; font-size: 0.75rem; text-align: center;">
+                <a href="https://myadv.in/" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" style="flex: 1; padding: 0.35rem 0.5rem; font-size: 0.75rem; text-align: center;" title="Open Live Site (https://myadv.in)">
                     <i class="fas fa-globe"></i> Live Site
                 </a>
                 <a href="logout.php" class="btn btn-outline btn-sm" style="padding: 0.35rem 0.65rem; font-size: 0.75rem; color: #ef4444; border-color: rgba(239, 68, 68, 0.4);" title="Sign Out">
@@ -555,6 +586,13 @@ try {
                 <h2 style="font-size: 1.15rem; margin: 0; color: var(--primary); font-family: var(--font-heading); font-weight: 800;"><?= isset($pageTitle) ? sanitize($pageTitle) : 'Admin Dashboard' ?></h2>
             </div>
             <div style="display: flex; align-items: center; gap: 0.75rem;">
+                <!-- Live Site Link (https://myadv.in) -->
+                <a href="https://myadv.in/" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" style="font-size: 0.8125rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.35rem 0.75rem; border-color: #cbd5e1; color: var(--text-main); background: #ffffff;" title="Open Live Site (https://myadv.in)">
+                    <i class="fas fa-globe" style="color: var(--brand-red);"></i>
+                    <span>Live Site</span>
+                    <i class="fas fa-arrow-up-right-from-square" style="font-size: 0.7rem; opacity: 0.65;"></i>
+                </a>
+
                 <!-- Night Mode Toggle -->
                 <button type="button" class="theme-toggle-btn" aria-label="Toggle Night Mode" title="Toggle Night / Light Mode">
                     <i class="fas fa-moon theme-icon-moon"></i>

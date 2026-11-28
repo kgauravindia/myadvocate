@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json.schemastore.org/mcp-server-card.json",
+  "name": "myadvocate-mcp",
+  "displayName": "My Advocate Legal Intelligence MCP Server",
+  "version": "1.0.0",
+  "description": "Model Context Protocol (MCP) server providing structured search and retrieval across 161,800+ verified Indian advocate profiles, Central Bare Acts (BNS, BNSS, BSA 2023), state bar councils, and court fee tools.",
+  "homepage": "https://myadv.in",
+  "documentation": "https://myadv.in/llms.txt",
+  "endpoint": "https://myadv.in/api/mcp",
+  "transport": "sse",
+  "capabilities": {
+    "tools": {
+      "listChanged": false
+    },
+    "resources": {
+      "subscribe": false,
+      "listChanged": false
+    },
+    "prompts": {
+      "listChanged": false
+    }
+  },
+  "tools": [
+    {
+      "name": "search_advocates",
+      "description": "Search verified advocates in India by full name, Bar Council enrollment number, state code, or enrollment year.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Advocate name or keyword"
+          },
+          "e_no": {
+            "type": "string",
+            "description": "Bar Council enrollment number, e.g. JK/278 or D/1234/2018"
+          },
+          "state_code": {
+            "type": "string",
+            "description": "2-letter state code e.g. DL, UP, BR, MH, KA"
+          },
+          "year": {
+            "type": "string",
+            "description": "Enrollment year (YYYY) e.g. 2020"
+          }
+        }
+      }
+    },
+    {
+      "name": "get_bare_act",
+      "description": "Lookup and read statutory sections, definitions, and provisions of Indian Central Bare Acts (such as BNS 2023, BNSS 2023, BSA 2023, or Constitution of India).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "act_code": {
+            "type": "string",
+            "description": "Act identifier code, e.g. 'bns', 'bnss', 'bsa'"
+          },
+          "section": {
+            "type": "string",
+            "description": "Specific section number or search keyword"
+          }
+        },
+        "required": ["act_code"]
+      }
+    },
+    {
+      "name": "lookup_pincode_ifsc",
+      "description": "Lookup Indian postal PIN codes, bank branch IFSC/MICR codes, and GST HSN/SAC classifications.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["pincode", "ifsc", "hsn"],
+            "description": "Lookup classification type"
+          },
+          "query": {
+            "type": "string",
+            "description": "6-digit PIN code, 11-character IFSC code, or GST HSN/SAC number"
+          }
+        },
+        "required": ["type", "query"]
+      }
+    }
+  ]
+}
+

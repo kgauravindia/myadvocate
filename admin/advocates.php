@@ -343,17 +343,17 @@ try {
         <table class="admin-table">
             <thead>
                 <tr>
-                    <th style="width: 40px; text-align: center;">
-                        <input type="checkbox" id="selectAllAdv" title="Select all on this page" style="cursor: pointer; width: 16px; height: 16px;" onchange="toggleSelectAll(this)">
+                    <th style="width: 34px; text-align: center;">
+                        <input type="checkbox" id="selectAllAdv" title="Select all on this page" style="cursor: pointer; width: 15px; height: 15px;" onchange="toggleSelectAll(this)">
                     </th>
-                    <th>ID</th>
+                    <th style="width: 60px;">ID</th>
                     <th>Advocate Name</th>
                     <th>Mobile / Email</th>
                     <th>Enrollment No.</th>
                     <th>State / District</th>
-                    <th>Status Badge</th>
-                    <th>Advocate Index</th>
-                    <th>Actions</th>
+                    <th>Status &amp; Index</th>
+                    <th>Reg &amp; Updated</th>
+                    <th style="text-align: right; width: 110px;">Actions</th>
                 </tr>
             </thead>
             <tbody>
@@ -364,24 +364,24 @@ try {
                         $isPendingAdv = strtoupper(trim((string)($adv['type'] ?? ''))) === 'PENDING';
                     ?>
                         <tr style="<?= $isPendingAdv ? 'background: #fffdf5;' : '' ?>" id="row_adv_<?= $adv['id'] ?>">
-                            <td style="text-align: center;">
-                                <input type="checkbox" name="selected_ids[]" value="<?= (int)$adv['id'] ?>" class="adv-checkbox" style="cursor: pointer; width: 16px; height: 16px;" onchange="updateSelectedCount()">
+                            <td style="text-align: center; width: 34px;">
+                                <input type="checkbox" name="selected_ids[]" value="<?= (int)$adv['id'] ?>" class="adv-checkbox" style="cursor: pointer; width: 15px; height: 15px;" onchange="updateSelectedCount()">
                             </td>
-                            <td>#<?= $adv['id'] ?></td>
+                            <td style="font-weight: 700; font-size: 0.8rem; white-space: nowrap;">#<?= $adv['id'] ?></td>
                             <td>
-                                <strong><a href="advocate_edit.php?id=<?= $adv['id'] ?>"><?= sanitize($adv['name'] ?: 'Unnamed Advocate') ?></a></strong><br>
-                                <small style="color: var(--text-muted);"><i class="fas fa-gavel"></i> <?= sanitize(getCourtName($adv['court'] ?? '')) ?></small>
-                            </td>
-                            <td>
-                                <div><i class="fas fa-phone" style="font-size:0.75rem;"></i> <?= sanitize($adv['mobile'] ?: '—') ?></div>
-                                <small style="color: var(--text-muted);"><i class="fas fa-envelope" style="font-size:0.75rem;"></i> <?= sanitize($adv['email'] ?: '—') ?></small>
+                                <div style="font-weight: 700; font-size: 0.84rem; max-width: 150px; line-height: 1.3;"><a href="advocate_edit.php?id=<?= $adv['id'] ?>" style="color: var(--primary); text-decoration: none;"><?= sanitize($adv['name'] ?: 'Unnamed Advocate') ?></a></div>
+                                <small style="color: var(--text-muted); font-size: 0.72rem; display: block; margin-top: 1px;"><i class="fas fa-gavel"></i> <?= sanitize(getCourtName($adv['court'] ?? '')) ?></small>
                             </td>
                             <td>
-                                <strong><?= sanitize($adv['e_no'] ?: '—') ?></strong><?= $adv['e_year'] ? '/' . sanitize($adv['e_year']) : '' ?>
-                                <div style="margin-top: 3px; display: flex; flex-direction: column; gap: 3px; align-items: flex-start;">
+                                <div style="white-space: nowrap; font-size: 0.78rem; font-weight: 600;"><i class="fas fa-phone" style="font-size:0.68rem; color: #64748b; width: 13px;"></i> <?= sanitize($adv['mobile'] ?: '—') ?></div>
+                                <div style="font-size: 0.72rem; color: var(--text-muted); max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="<?= sanitize($adv['email']) ?>"><i class="fas fa-envelope" style="font-size:0.68rem; width: 13px;"></i> <?= sanitize($adv['email'] ?: '—') ?></div>
+                            </td>
+                            <td>
+                                <strong style="font-size: 0.8rem; white-space: nowrap;"><?= sanitize($adv['e_no'] ?: '—') ?></strong><?= $adv['e_year'] ? '/' . sanitize($adv['e_year']) : '' ?>
+                                <div style="margin-top: 2px; display: flex; flex-direction: column; gap: 2px; align-items: flex-start;">
                                     <?php if (!empty($adv['bc_verify_url'])): ?>
-                                        <a href="<?= sanitize($adv['bc_verify_url']) ?>" target="_blank" rel="noopener noreferrer" class="badge" style="background: #fef2f2; color: #dc2626; border: 1px solid #fca5a5; font-size: 0.68rem; text-decoration: none; padding: 2px 5px; display: inline-flex; align-items: center; gap: 3px; font-weight: 700;" title="Verify on <?= sanitize($adv['bc_code'] ?? 'Bar Council') ?> Official Portal (opens in new tab)">
-                                            <i class="fas fa-shield-halved"></i> Verify BC <i class="fas fa-arrow-up-right-from-square" style="font-size: 0.55rem;"></i>
+                                        <a href="<?= sanitize($adv['bc_verify_url']) ?>" target="_blank" rel="noopener noreferrer" class="badge" style="background: #fef2f2; color: #dc2626; border: 1px solid #fca5a5; font-size: 0.65rem; text-decoration: none; padding: 1px 4px; display: inline-flex; align-items: center; gap: 2px; font-weight: 700; white-space: nowrap;" title="Verify on <?= sanitize($adv['bc_code'] ?? 'Bar Council') ?> Official Portal">
+                                            <i class="fas fa-shield-halved"></i> Verify BC
                                         </a>
                                     <?php endif; ?>
                                     <?php 
@@ -391,48 +391,65 @@ try {
                                         $fullProofUrl = (strpos($proofUrl, 'http') === 0) ? $proofUrl : '../' . ltrim($proofUrl, '/');
                                         $isPdf = (bool)preg_match('/\.pdf$/i', $rawProof);
                                     ?>
-                                        <div style="display: inline-flex; align-items: center; gap: 3px;">
-                                            <button type="button" class="badge" onclick="openProofModal('<?= sanitize($fullProofUrl) ?>', '<?= sanitize(addslashes($adv['name'] ?: 'Advocate')) ?>', '<?= sanitize(addslashes($adv['e_no'] ?: '')) ?><?= $adv['e_year'] ? '/' . sanitize($adv['e_year']) : '' ?>', <?= $isPdf ? 'true' : 'false' ?>)" style="background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-size: 0.68rem; padding: 2px 5px; cursor: pointer; display: inline-flex; align-items: center; gap: 3px; font-weight: 700;" title="Quick View ID Proof / Certificate">
-                                                <i class="fas <?= $isPdf ? 'fa-file-pdf' : 'fa-id-card' ?>"></i> View ID Proof
-                                            </button>
-                                            <a href="<?= sanitize($fullProofUrl) ?>" target="_blank" rel="noopener noreferrer" style="color: #047857; font-size: 0.65rem;" title="Open in new tab">
-                                                <i class="fas fa-arrow-up-right-from-square"></i>
-                                            </a>
-                                        </div>
+                                        <button type="button" class="badge" onclick="openProofModal('<?= sanitize($fullProofUrl) ?>', '<?= sanitize(addslashes($adv['name'] ?: 'Advocate')) ?>', '<?= sanitize(addslashes($adv['e_no'] ?: '')) ?><?= $adv['e_year'] ? '/' . sanitize($adv['e_year']) : '' ?>', <?= $isPdf ? 'true' : 'false' ?>)" style="background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-size: 0.65rem; padding: 1px 4px; cursor: pointer; display: inline-flex; align-items: center; gap: 2px; font-weight: 700; white-space: nowrap;" title="Quick View ID Proof">
+                                            <i class="fas <?= $isPdf ? 'fa-file-pdf' : 'fa-id-card' ?>"></i> View ID Proof
+                                        </button>
                                     <?php endif; ?>
                                 </div>
                             </td>
-                            <td>
-                                <?= sanitize(getDistrictName($adv['district_code'] ?? '')) ?><br>
-                                <small style="color: var(--text-muted);"><?= sanitize(getStateName($adv['state_code'] ?? '')) ?></small>
+                            <td style="white-space: nowrap;">
+                                <div style="font-size: 0.8rem; font-weight: 600;"><?= sanitize(getDistrictName($adv['district_code'] ?? '')) ?></div>
+                                <small style="color: var(--text-muted); font-size: 0.72rem;"><?= sanitize(getStateName($adv['state_code'] ?? '')) ?></small>
                             </td>
                             <td>
-                                <span class="badge-verification <?= $badge['badge_class'] ?>" style="font-size: 0.75rem;">
-                                    <i class="fas <?= $badge['icon'] ?? 'fa-id-card' ?>"></i> <?= $badge['label'] ?>
-                                </span>
+                                <div style="display: flex; flex-direction: column; gap: 0.25rem; align-items: flex-start; white-space: nowrap;">
+                                    <span class="badge-verification <?= $badge['badge_class'] ?>" style="font-size: 0.7rem; padding: 0.15rem 0.45rem;">
+                                        <i class="fas <?= $badge['icon'] ?? 'fa-id-card' ?>"></i> <?= $badge['label'] ?>
+                                    </span>
+                                    <?= renderAdvocateIndexBadge($advIndex, 'compact') ?>
+                                </div>
                             </td>
                             <td>
-                                <?= renderAdvocateIndexBadge($advIndex, 'compact') ?>
+                                <div style="font-size: 0.74rem; line-height: 1.35; white-space: nowrap;">
+                                    <div style="display: flex; align-items: center; gap: 0.35rem;" title="Date of Registration: <?= !empty($adv['created_at']) ? date('d M Y, h:i A', strtotime($adv['created_at'])) : 'N/A' ?>">
+                                        <i class="fas fa-calendar-plus" style="color: var(--primary); font-size: 0.68rem; width: 12px; text-align: center;"></i>
+                                        <span style="font-weight: 700; color: var(--text-main);">
+                                            <?= !empty($adv['created_at']) && $adv['created_at'] !== '0000-00-00 00:00:00' ? date('d M Y', strtotime($adv['created_at'])) : '—' ?>
+                                        </span>
+                                        <?php if (!empty($adv['created_at']) && $adv['created_at'] !== '0000-00-00 00:00:00'): ?>
+                                            <span style="font-size: 0.68rem; color: #64748b; font-weight: 500;"><?= date('h:i A', strtotime($adv['created_at'])) ?></span>
+                                        <?php endif; ?>
+                                    </div>
+                                    <div style="display: flex; align-items: center; gap: 0.35rem; margin-top: 0.15rem;" title="Last Updated: <?= !empty($adv['updated_at']) ? date('d M Y, h:i A', strtotime($adv['updated_at'])) : 'Not updated' ?>">
+                                        <i class="fas fa-clock-rotate-left" style="color: <?= !empty($adv['updated_at']) && $adv['updated_at'] !== '0000-00-00 00:00:00' ? '#16a34a' : 'var(--text-light)' ?>; font-size: 0.68rem; width: 12px; text-align: center;"></i>
+                                        <span style="font-weight: 600; color: <?= !empty($adv['updated_at']) && $adv['updated_at'] !== '0000-00-00 00:00:00' ? '#15803d' : '#94a3b8' ?>;">
+                                            <?= !empty($adv['updated_at']) && $adv['updated_at'] !== '0000-00-00 00:00:00' ? date('d M Y', strtotime($adv['updated_at'])) : 'Not updated' ?>
+                                        </span>
+                                        <?php if (!empty($adv['updated_at']) && $adv['updated_at'] !== '0000-00-00 00:00:00'): ?>
+                                            <span style="font-size: 0.68rem; color: #16a34a; font-weight: 600;"><?= date('h:i A', strtotime($adv['updated_at'])) ?></span>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
                             </td>
-                            <td>
-                                <div style="display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap;">
+                            <td style="white-space: nowrap; text-align: right;">
+                                <div style="display: inline-flex; gap: 0.25rem; align-items: center; justify-content: flex-end;">
                                     <?php if ($isPendingAdv): ?>
-                                        <a href="advocates.php?action=verify&id=<?= $adv['id'] ?>&type=<?= urlencode($type) ?>&page=<?= $page ?>" class="btn btn-primary btn-sm" onclick="return confirm('Manually verify and approve advocate <?= htmlspecialchars(addslashes($adv['name'] ?: '')) ?>?');" style="background: #059669; border-color: #059669; font-weight: 700; padding: 0.3rem 0.6rem; display: inline-flex; align-items: center; gap: 0.3rem;" title="Manually Verify & Approve">
-                                            <i class="fas fa-circle-check"></i> Verify
+                                        <a href="advocates.php?action=verify&id=<?= $adv['id'] ?>&type=<?= urlencode($type) ?>&page=<?= $page ?>" class="btn btn-primary btn-sm" onclick="return confirm('Manually verify and approve advocate <?= htmlspecialchars(addslashes($adv['name'] ?: '')) ?>?');" style="background: #059669; border-color: #059669; font-weight: 700; padding: 0.25rem 0.45rem; font-size: 0.72rem; display: inline-flex; align-items: center; gap: 0.25rem;" title="Manually Verify & Approve">
+                                            <i class="fas fa-circle-check"></i> <span>Verify</span>
                                         </a>
                                     <?php endif; ?>
                                     <?php if (!empty($adv['bc_verify_url'])): ?>
-                                        <a href="<?= sanitize($adv['bc_verify_url']) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" style="color: #dc2626; border-color: #fca5a5; font-size: 0.75rem; padding: 0.3rem 0.5rem;" title="Verify on Bar Council Portal (opens in new tab)">
+                                        <a href="<?= sanitize($adv['bc_verify_url']) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" style="color: #dc2626; border-color: #fca5a5; font-size: 0.72rem; padding: 0.25rem 0.4rem;" title="Verify on Bar Council Portal (opens in new tab)">
                                             <i class="fas fa-shield-halved"></i>
                                         </a>
                                     <?php endif; ?>
-                                    <a href="advocate_edit.php?id=<?= $adv['id'] ?>" class="btn btn-outline btn-sm" title="Edit Profile">
+                                    <a href="advocate_edit.php?id=<?= $adv['id'] ?>" class="btn btn-outline btn-sm" style="padding: 0.25rem 0.45rem; font-size: 0.72rem;" title="Edit Profile">
                                         <i class="fas fa-pen"></i>
                                     </a>
-                                    <a href="impersonate.php?type=advocate&id=<?= $adv['id'] ?>" target="_blank" class="btn btn-dark btn-sm" style="font-size: 0.75rem; font-weight: 700; padding: 0.3rem 0.6rem; display: inline-flex; align-items: center; gap: 0.3rem;" title="Login as Advocate">
-                                        <i class="fas fa-right-to-bracket"></i> Login As
+                                    <a href="impersonate.php?type=advocate&id=<?= $adv['id'] ?>" target="_blank" class="btn btn-dark btn-sm" style="font-size: 0.72rem; font-weight: 700; padding: 0.25rem 0.45rem; display: inline-flex; align-items: center;" title="Login as Advocate">
+                                        <i class="fas fa-right-to-bracket"></i>
                                     </a>
-                                    <a href="../<?= getAdvocateUrl($adv) ?>" target="_blank" class="btn btn-outline-gold btn-sm" title="Public View">
+                                    <a href="../<?= getAdvocateUrl($adv) ?>" target="_blank" class="btn btn-outline-gold btn-sm" style="padding: 0.25rem 0.45rem; font-size: 0.72rem;" title="Public View">
                                         <i class="fas fa-eye"></i>
                                     </a>
                                 </div>

@@ -826,6 +826,22 @@ function uploadChangeRequestDoc(array $file, int $advocateId): array {
 }
 
 /**
+ * Ensure advocate_change_requests table schema is valid and has AUTO_INCREMENT on id column
+ */
+function ensureChangeRequestsSchema(?PDO $db = null): void {
+    static $ensured = false;
+    if ($ensured) return;
+    $db = $db ?: getDB();
+    try {
+        $col = $db->query("SHOW COLUMNS FROM advocate_change_requests LIKE 'id'")->fetch(PDO::FETCH_ASSOC);
+        if ($col && stripos($col['Extra'] ?? '', 'auto_increment') === false) {
+            $db->exec("ALTER TABLE advocate_change_requests MODIFY COLUMN id INT NOT NULL AUTO_INCREMENT");
+        }
+        $ensured = true;
+    } catch (Exception $e) {}
+}
+
+/**
  * Retrieve active configuration values from advocate_config table
  */
 function getAdvocateConfigs(?string $key = null): array {

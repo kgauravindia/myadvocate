@@ -1,6 +1,9 @@
 <?php
 // config/app.php - Application Configuration & Global Constants
 
+// Set Indian Standard Time (IST / Asia/Kolkata UTC+05:30)
+date_default_timezone_set('Asia/Kolkata');
+
 if (session_status() === PHP_SESSION_NONE) {
     $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
         || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https')

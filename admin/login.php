@@ -64,7 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <!-- Fonts & FontAwesome -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     
     <!-- Favicon & Touch Icons -->
@@ -75,6 +75,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     <!-- Master CSS -->
     <link rel="stylesheet" href="../assets/css/style.css?v=<?= APP_VERSION ?>">
+
+    <style>
+        :root {
+            --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            --font-heading: 'Outfit', 'Plus Jakarta Sans', sans-serif;
+        }
+        body, input, select, textarea, button {
+            font-family: var(--font-body);
+            -webkit-font-smoothing: antialiased;
+            letter-spacing: -0.011em;
+        }
+        h1, h2, h3, h4, h5, h6 {
+            font-family: var(--font-heading);
+            letter-spacing: -0.02em;
+        }
+    </style>
 </head>
 <body style="background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 50%, #fef2f2 100%); min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1.5rem;">
 

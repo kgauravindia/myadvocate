@@ -1,0 +1,56 @@
+# My Advocate (myadv.in) - Comprehensive Legal Intelligence Guide
+
+> India's Premier Legal Information Platform & Advocate Directory
+
+## Overview
+My Advocate (https://myadv.in) is India's leading digital legal ecosystem designed to provide transparent, accessible legal intelligence to citizens, advocates, judicial aspirants, and law students.
+
+### Key Metrics
+- Registered & Verified Advocates: 161,800+
+- Central Bare Acts Catalogued: 30+ major acts including 2023 criminal law reforms
+- High Courts Indexed: 25 High Courts + Supreme Court of India
+- State Bar Councils Covered: 24 BCI-recognized State Bar Councils
+- District Bar Associations: 340+ across all States & Union Territories
+
+---
+
+## Detailed Directory & Services
+
+### 1. Advocate Directory & Verification
+URL: https://myadv.in/advocates
+Citizens can verify credentials of enrolled advocates before retaining legal counsel. Search parameters include:
+- Advocate Full Name or Surname
+- Bar Council Enrollment Number (e.g., D/123/2018, BR/456/2019, JK/278/2025)
+- Enrollment Year
+- State Bar Council (Delhi, Maharashtra & Goa, Bihar, Uttar Pradesh, Karnataka, etc.)
+- Practicing Court Jurisdiction (Supreme Court, High Court, Civil & District Court, NCLT, DRT)
+
+### 2. The New Criminal Codes of India (2023 Reforms)
+- **Bharatiya Nyaya Sanhita, 2023 (BNS)**: https://myadv.in/act-details?id=bns
+  Replaces the Indian Penal Code (IPC), 1860. Contains revised offense definitions, community service provisions, and streamlined punishment scales.
+- **Bharatiya Nagarik Suraksha Sanhita, 2023 (BNSS)**: https://myadv.in/act-details?id=bnss
+  Replaces the Code of Criminal Procedure (CrPC), 1973. Mandates audio-video electronic recording of search/seizure and forensic investigation timelines.
+- **Bharatiya Sakshya Adhiniyam, 2023 (BSA)**: https://myadv.in/act-details?id=bsa
+  Replaces the Indian Evidence Act, 1872. Expands primary evidence definitions to include electronic records, digital signatures, and server logs.
+
+### 3. Court Fee & Limitation Calculators
+URL: https://myadv.in/tools
+Utility calculators to estimate state-wise ad valorem court fees for plaints, petitions, and appeals, alongside statutory limitation period timelines.
+
+### 4. Bar Council & Legal Education Resources
+- State Bar Councils: https://myadv.in/state-bar-council
+- Law Colleges & Universities: https://myadv.in/law-college-search
+- AIBE Exam Prep & Syllabus: https://myadv.in/aibe
+- Foreign Law Universities Recognized by BCI: https://myadv.in/foreign-law-universities.php
+
+---
+
+## Organization & Contact Information
+- Operating Name: My Advocate
+- Legal Entity: My Advocate Platform (OfferPlant)
+- Website: https://myadv.in
+- Support Telephone: +91-9431426600
+- Official Support Email: help@myadv.in
+- Physical Address: High Court Enclave, Salempur, New Delhi, India 110001
+- Statutory Compliance: As per Bar Council of India (BCI) rules, advocates are not permitted to advertise or solicit clients. My Advocate is an informational directory and legal knowledge platform.
+

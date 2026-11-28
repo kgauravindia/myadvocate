@@ -111,6 +111,15 @@ try {
     }
 
     if ($advocate) {
+        // Initialize derived lookup fields to prevent PHP 8 undefined array key notices
+        $advocate['state_name'] = $advocate['state_name'] ?? '';
+        $advocate['district_name'] = $advocate['district_name'] ?? '';
+        $advocate['bar_council_name'] = $advocate['bar_council_name'] ?? '';
+        $advocate['association_name'] = $advocate['association_name'] ?? '';
+        $advocate['hc_name'] = $advocate['hc_name'] ?? '';
+        $advocate['univ_name'] = $advocate['univ_name'] ?? '';
+        $advocate['college_name'] = $advocate['college_name'] ?? '';
+
         $allStates = getStates();
         $sCode = $advocate['state_code'] ?? '';
         $advocate['state_name'] = $allStates[$sCode] ?? $sCode;
@@ -214,11 +223,11 @@ $isOwnProfile = (!empty($_SESSION['advocate_id']) && !empty($advocate['id']) && 
 // Prepare profile display variables
 $badge = getVerificationBadge($advocate);
 $advIndex = calculateAdvocateIndex($advocate);
-$stateName = $advocate['state_name'] ?: getStateName($advocate['state_code'] ?? '');
-$districtName = $advocate['district_name'] ?: getDistrictName($advocate['district_code'] ?? '');
+$stateName = ($advocate['state_name'] ?? '') ?: getStateName($advocate['state_code'] ?? '');
+$districtName = ($advocate['district_name'] ?? '') ?: getDistrictName($advocate['district_code'] ?? '');
 $courtName = getCourtName($advocate['court'] ?? '');
-$baName = $advocate['association_name'] ?: getBarAssociationName($advocate['ba_code'] ?? '');
-$bcName = $advocate['bar_council_name'] ?? ($stateName ? "Bar Council of " . $stateName : "State Bar Council");
+$baName = ($advocate['association_name'] ?? '') ?: getBarAssociationName($advocate['ba_code'] ?? '');
+$bcName = ($advocate['bar_council_name'] ?? '') ?: ($stateName ? "Bar Council of " . $stateName : "State Bar Council");
 $practices = parsePracticeAreas($advocate['practice_area'] ?? '');
 
 $maskedMobile = maskContactInfo($advocate['mobile'] ?? '', $advocate['mobile_visibility'] ?? 'REGISTERED', $isOwnProfile);
@@ -230,7 +239,7 @@ $experienceStr = formatPracticeExperience($advocate['e_year'] ?? '');
 $enrollmentStatus = formatEnrollmentNumber($advocate['e_no'] ?? '');
 
 $canonicalUrl = APP_URL . '/' . getAdvocateUrl($advocate);
-$pageTitle = ($advocate['name'] ?: 'Advocate Profile') . " - Advocate Directory";
+$pageTitle = (($advocate['name'] ?? '') ?: 'Advocate Profile') . " - Advocate Directory";
 $pageDescription = "Official digital profile for Advocate " . ($advocate['name'] ?? '') . ", practicing at " . $courtName . ", " . $districtName . ", " . $stateName . ".";
 
 // Fetch Related Advocates (from same district or state) with Profile Completeness Priority
@@ -260,8 +269,8 @@ require_once INCLUDES_PATH . '/header.php';
     <nav style="font-size: 0.8125rem; color: var(--text-muted); margin-bottom: 1.25rem;">
         <a href="./">Home</a> &bull; 
         <a href="advocate-search-result">Advocates</a> &bull; 
-        <?php if ($stateName): ?><a href="advocate-search-result?state=<?= sanitize($advocate['state_code']) ?>"><?= sanitize($stateName) ?></a> &bull; <?php endif; ?>
-        <span><?= sanitize($advocate['name'] ?: 'Profile') ?></span>
+        <?php if ($stateName): ?><a href="advocate-search-result?state=<?= sanitize($advocate['state_code'] ?? '') ?>"><?= sanitize($stateName) ?></a> &bull; <?php endif; ?>
+        <span><?= sanitize(($advocate['name'] ?? '') ?: 'Profile') ?></span>
     </nav>
 
     <?php if ($isOwnProfile): ?>
@@ -288,9 +297,9 @@ require_once INCLUDES_PATH . '/header.php';
                 $advPhotoUrl = getAdvocatePhotoUrl($advocate['photo'] ?? '');
                 if (!empty($advPhotoUrl)): 
                 ?>
-                    <img src="<?= sanitize($advPhotoUrl) ?>" alt="<?= sanitize($advocate['name']) ?>" style="width:100%; height:100%; object-fit:cover; border-radius:inherit;">
+                    <img src="<?= sanitize($advPhotoUrl) ?>" alt="<?= sanitize($advocate['name'] ?? 'Advocate') ?>" style="width:100%; height:100%; object-fit:cover; border-radius:inherit;">
                 <?php else: ?>
-                    <?= strtoupper(substr(trim($advocate['name'] ?: 'A'), 0, 1)) ?>
+                    <?= strtoupper(substr(trim((string)($advocate['name'] ?? 'A')), 0, 1)) ?>
                 <?php endif; ?>
             </div>
 
@@ -310,7 +319,7 @@ require_once INCLUDES_PATH . '/header.php';
                         </span>
                     <?php endif; ?>
                 </div>
-                <h1><?= sanitize($advocate['name'] ?: 'Advocate') ?></h1>
+                <h1><?= sanitize(($advocate['name'] ?? '') ?: 'Advocate') ?></h1>
                 
                 <div class="profile-subhead" style="margin-bottom: 0;">
                     <span><i class="fas fa-id-card" style="color: var(--brand-red);"></i> Enrollment: <strong><?= sanitize($enrollmentStatus) ?></strong></span>
@@ -485,14 +494,14 @@ require_once INCLUDES_PATH . '/header.php';
 
                 <div style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border-color); display: flex; flex-direction: column; gap: 0.6rem;">
                     <?php if (!empty($advocate['whatsapp'])): 
-                        $waNum = preg_replace('/[^0-9]/', '', $advocate['whatsapp']);
+                        $waNum = preg_replace('/[^0-9]/', '', (string)$advocate['whatsapp']);
                         if (strlen($waNum) === 10) $waNum = '91' . $waNum;
                     ?>
-                        <a href="https://wa.me/<?= $waNum ?>?text=<?= urlencode("Hello Advocate " . $advocate['name'] . ", I found your profile on My Advocate: " . $canonicalUrl) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-sm" style="width: 100%; justify-content: center; background: #25d366; color: #ffffff; border: none; font-weight: 600;">
+                        <a href="https://wa.me/<?= $waNum ?>?text=<?= urlencode("Hello Advocate " . ($advocate['name'] ?? 'Advocate') . ", I found your profile on My Advocate: " . $canonicalUrl) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-sm" style="width: 100%; justify-content: center; background: #25d366; color: #ffffff; border: none; font-weight: 600;">
                             <i class="fab fa-whatsapp me-1"></i> Message on WhatsApp
                         </a>
                     <?php endif; ?>
-                    <a href="https://api.whatsapp.com/send?text=<?= urlencode("Connect with Advocate " . $advocate['name'] . " on My Advocate: " . $canonicalUrl) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-outline-success btn-sm" style="width: 100%; justify-content: center; color: #16a34a; border-color: #86efac;">
+                    <a href="https://api.whatsapp.com/send?text=<?= urlencode("Connect with Advocate " . ($advocate['name'] ?? 'Advocate') . " on My Advocate: " . $canonicalUrl) ?>" target="_blank" rel="noopener noreferrer" class="btn btn-outline-success btn-sm" style="width: 100%; justify-content: center; color: #16a34a; border-color: #86efac;">
                         <i class="fas fa-share-nodes me-1"></i> Share via WhatsApp
                     </a>
                 </div>
@@ -516,7 +525,7 @@ require_once INCLUDES_PATH . '/header.php';
                 </h4>
                 <div style="display: flex; flex-direction: column; gap: 0.5rem;">
                     <?php if (!empty($advocate['district_code'])): ?>
-                        <a href="advocate-search-result?state=<?= sanitize($advocate['state_code']) ?>&district=<?= sanitize($advocate['district_code']) ?>" style="display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0.75rem; background: var(--bg-alt); border-radius: var(--radius-sm); text-decoration: none; color: var(--text-main); font-size: 0.8125rem; font-weight: 600;">
+                        <a href="advocate-search-result?state=<?= sanitize($advocate['state_code'] ?? '') ?>&district=<?= sanitize($advocate['district_code']) ?>" style="display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0.75rem; background: var(--bg-alt); border-radius: var(--radius-sm); text-decoration: none; color: var(--text-main); font-size: 0.8125rem; font-weight: 600;">
                             <span>Advocates in <?= sanitize($districtName ?: 'District') ?></span>
                             <i class="fas fa-chevron-right" style="color: var(--brand-red); font-size: 0.7rem;"></i>
                         </a>
@@ -527,8 +536,8 @@ require_once INCLUDES_PATH . '/header.php';
                             <i class="fas fa-chevron-right" style="color: var(--brand-red); font-size: 0.7rem;"></i>
                         </a>
                     <?php endif; ?>
-                    <a href="advocate-search-result?year=<?= sanitize($advocate['e_year'] ?: date('Y')) ?>" style="display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0.75rem; background: var(--bg-alt); border-radius: var(--radius-sm); text-decoration: none; color: var(--text-main); font-size: 0.8125rem; font-weight: 600;">
-                        <span>Enrolled in <?= sanitize($advocate['e_year'] ?: 'Year') ?></span>
+                    <a href="advocate-search-result?year=<?= sanitize(($advocate['e_year'] ?? '') ?: date('Y')) ?>" style="display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0.75rem; background: var(--bg-alt); border-radius: var(--radius-sm); text-decoration: none; color: var(--text-main); font-size: 0.8125rem; font-weight: 600;">
+                        <span>Enrolled in <?= sanitize(($advocate['e_year'] ?? '') ?: 'Year') ?></span>
                         <i class="fas fa-chevron-right" style="color: var(--brand-red); font-size: 0.7rem;"></i>
                     </a>
                 </div>

@@ -2,17 +2,40 @@
 // index.php - Modernized Homepage for My Advocate (myadv.in)
 require_once __DIR__ . '/config/app.php';
 
+// Goal 7 & 8: AI Agent Content Negotiation & RFC 8288 Link Headers
+$acceptHeader = $_SERVER['HTTP_ACCEPT'] ?? '';
+$wantsMarkdown = (
+    strpos($acceptHeader, 'text/markdown') !== false ||
+    strpos($acceptHeader, 'text/x-markdown') !== false ||
+    (isset($_GET['format']) && in_array(strtolower((string)$_GET['format']), ['markdown', 'md', 'text']))
+);
+
+// Emit RFC 8288 Link headers advertising llms.txt, Markdown alternate, and MCP server card
+header('Link: <https://myadv.in/llms.txt>; rel="describedby", <https://myadv.in/?format=markdown>; rel="alternate"; type="text/markdown", <https://myadv.in/.well-known/mcp/server-card.json>; rel="service-desc"');
+
+if ($wantsMarkdown) {
+    header('Content-Type: text/markdown; charset=utf-8');
+    header('Vary: Accept');
+    if (file_exists(__DIR__ . '/llms.txt')) {
+        readfile(__DIR__ . '/llms.txt');
+    } else {
+        echo "# My Advocate (myadv.in)\nIndia's Premier Legal Information & Advocate Directory Platform.\n";
+    }
+    exit;
+}
+
 $pageTitle = "My Advocate - India's Premier Legal Information & Advocate Directory Platform";
-$pageDescription = "Explore India's premier digital legal directory. Search 161,800+ verified advocates, read latest Bare Acts (BNS, BNSS, BSA), access AIBE prep and court tools.";
+$pageDescription = "Explore India's premier digital legal directory. Search 161,800+ verified advocates, explore 5,400+ law colleges & BCI recognized foreign law universities, read latest Bare Acts (BNS, BNSS, BSA), and access court tools.";
 
 $states = getStates();
 $db = getDB();
 
 // Dynamic Statistics (Filtered by status = 'ACTIVE')
-$advocateCount = 103000;
+$advocateCount = 161400;
 $actsCount = 33;
-$noticesCount = 80;
-$collegesCount = 40000;
+$noticesCount = 83;
+$collegesCount = 5460;
+$foreignUnivCount = 40;
 $baCount = 340;
 $hcCount = 24;
 
@@ -96,7 +119,7 @@ require_once INCLUDES_PATH . '/header.php';
 
             <!-- 1-Click Unified Search Card -->
             <div class="hero-search-card">
-                <form action="advocate-search-result" method="GET" class="search-form-unified">
+                <form action="advocate-search-result" method="GET" class="search-form-unified" toolname="search_advocates" tooldescription="Search 161,800+ verified advocate profiles in India by name, enrollment number, court, or state">
                     <div class="search-input-group">
                         <i class="fas fa-magnifying-glass"></i>
                         <input type="text" name="name" placeholder="Search Advocate Name, Enrollment No, Court, or Practice Area..." required>
@@ -117,24 +140,25 @@ require_once INCLUDES_PATH . '/header.php';
             <div class="hero-search-tags">
                 <span class="hero-search-label"><i class="fas fa-bolt" style="color: var(--brand-gold-dark);"></i> Popular Searches:</span>
                 <a href="advocate-search-result"><i class="fas fa-calendar-check"></i> Year Search</a>
+                <a href="foreign-law-universities"><i class="fas fa-globe" style="color: var(--brand-red);"></i> Foreign Law Univs (BCI)</a>
+                <a href="college"><i class="fas fa-building-columns"></i> 5,400+ Law Colleges</a>
                 <a href="advocate-search-result?state=DL">Advocates in Delhi</a>
                 <a href="advocate-search-result?state=UP">Advocates in UP</a>
-                <a href="advocate-search-result?state=BR">Advocates in Bihar</a>
-                <a href="acts?q=Bharatiya">BNS & BNSS (2023)</a>
+                <a href="acts?q=Bharatiya">BNS &amp; BNSS (2023)</a>
                 <a href="aibe">AIBE Exam</a>
             </div>
         </div>
     </div>
 </section>
 
-<!-- Quick Action Grid (8 Pillars) -->
+<!-- Quick Action Grid (9 Pillars) -->
 <section class="quick-actions-bar">
     <div class="container">
         <div class="quick-actions-grid">
             <a href="advocate-search-result" class="quick-action-card">
                 <div class="action-icon icon-red"><i class="fas fa-user-tie"></i></div>
                 <div class="action-title">Advocates</div>
-                <div class="action-subtitle">Directory & Search</div>
+                <div class="action-subtitle">Directory &amp; Search</div>
             </a>
             <a href="acts" class="quick-action-card">
                 <div class="action-icon icon-gold"><i class="fas fa-book-open"></i></div>
@@ -144,7 +168,7 @@ require_once INCLUDES_PATH . '/header.php';
             <a href="courts" class="quick-action-card">
                 <div class="action-icon icon-black"><i class="fas fa-landmark"></i></div>
                 <div class="action-title">Indian Courts</div>
-                <div class="action-subtitle">SC, 25 HCs & District</div>
+                <div class="action-subtitle">SC, 25 HCs &amp; District</div>
             </a>
             <a href="bar-associations" class="quick-action-card">
                 <div class="action-icon icon-gold"><i class="fas fa-users-rectangle"></i></div>
@@ -154,28 +178,33 @@ require_once INCLUDES_PATH . '/header.php';
             <a href="aibe" class="quick-action-card">
                 <div class="action-icon icon-red"><i class="fas fa-certificate"></i></div>
                 <div class="action-title">AIBE Hub</div>
-                <div class="action-subtitle">Exam & Syllabus</div>
+                <div class="action-subtitle">Exam &amp; Syllabus</div>
             </a>
             <a href="college" class="quick-action-card">
                 <div class="action-icon icon-black"><i class="fas fa-building-columns"></i></div>
                 <div class="action-title">Law Colleges</div>
-                <div class="action-subtitle">LL.B. & Universities</div>
+                <div class="action-subtitle">5,400+ Institutions</div>
+            </a>
+            <a href="foreign-law-universities" class="quick-action-card">
+                <div class="action-icon icon-red"><i class="fas fa-globe"></i></div>
+                <div class="action-title">Foreign Law Univs</div>
+                <div class="action-subtitle">BCI Recognized (UK/US/AU)</div>
             </a>
             <a href="tools" class="quick-action-card">
                 <div class="action-icon icon-gold"><i class="fas fa-calculator"></i></div>
                 <div class="action-title">Legal Tools</div>
-                <div class="action-subtitle">Court Fee & Limitation</div>
+                <div class="action-subtitle">Court Fee &amp; Limitation</div>
             </a>
             <a href="notice" class="quick-action-card">
-                <div class="action-icon icon-red"><i class="fas fa-bell"></i></div>
+                <div class="action-icon icon-black"><i class="fas fa-bell"></i></div>
                 <div class="action-title">Notices</div>
-                <div class="action-subtitle">Court & Exams</div>
+                <div class="action-subtitle">Court &amp; Exams</div>
             </a>
         </div>
     </div>
 </section>
 
-<!-- Dynamic Platform Statistics -->
+<!-- Dynamic Platform Statistics (5 Core Metrics) -->
 <section style="padding: 1.5rem 0 3.5rem;">
     <div class="container">
         <div class="profile-stats-grid">
@@ -184,12 +213,16 @@ require_once INCLUDES_PATH . '/header.php';
                 <div class="stat-value" style="font-size: 2rem; color: var(--brand-red);"><?= number_format($advocateCount) ?>+</div>
             </div>
             <div class="stat-box" style="text-align: center;">
-                <div class="stat-label"><i class="fas fa-scale-balanced" style="color: var(--brand-gold-dark);"></i> States & UTs</div>
+                <div class="stat-label"><i class="fas fa-scale-balanced" style="color: var(--brand-gold-dark);"></i> States &amp; UTs</div>
                 <div class="stat-value" style="font-size: 2rem; color: var(--brand-gold-dark);"><?= count($states) ?: 36 ?></div>
             </div>
             <div class="stat-box" style="text-align: center;">
-                <div class="stat-label"><i class="fas fa-building-columns" style="color: var(--primary);"></i> Law Colleges & Univs</div>
+                <div class="stat-label"><i class="fas fa-building-columns" style="color: var(--primary);"></i> Law Colleges &amp; Univs</div>
                 <div class="stat-value" style="font-size: 2rem; color: var(--primary);"><?= number_format($collegesCount) ?>+</div>
+            </div>
+            <div class="stat-box" style="text-align: center;">
+                <div class="stat-label"><i class="fas fa-globe" style="color: #2563eb;"></i> Foreign Law Univs</div>
+                <div class="stat-value" style="font-size: 2rem; color: #2563eb;"><?= $foreignUnivCount ?>+ BCI</div>
             </div>
             <div class="stat-box" style="text-align: center;">
                 <div class="stat-label"><i class="fas fa-users-rectangle" style="color: var(--brand-red);"></i> Bar Associations</div>
@@ -704,6 +737,118 @@ require_once INCLUDES_PATH . '/header.php';
                     <a href="act-details?id=<?= $act['id'] ?>" class="btn btn-outline btn-sm"><i class="fas fa-book-open"></i> View Act</a>
                 </div>
             <?php endforeach; ?>
+        </div>
+    </div>
+</section>
+
+<!-- Legal Education & BCI Recognized Foreign Universities Hub -->
+<section class="section" style="background: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%); border-top: 1px solid var(--border-color); border-bottom: 1px solid var(--border-color);">
+    <div class="container">
+        <div class="section-header">
+            <div>
+                <div class="badge-verification" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; margin-bottom: 0.6rem; display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 700;">
+                    <i class="fas fa-graduation-cap" style="color: #2563eb;"></i> Statutory Legal Education &bull; Sec 24 Advocates Act, 1961
+                </div>
+                <h2 class="section-title"><i class="fas fa-building-columns text-primary"></i> Legal Education: BCI Recognized Foreign Univs &amp; 5,400+ Colleges</h2>
+                <p class="section-subtitle">Official directory of institutions whose law degrees qualify graduates for State Bar Council enrollment and the All India Bar Examination (AIBE)</p>
+            </div>
+            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                <a href="foreign-law-universities" class="btn btn-outline-primary"><i class="fas fa-globe"></i> Foreign Universities</a>
+                <a href="college" class="btn btn-primary"><i class="fas fa-building-columns"></i> 5,400+ Colleges</a>
+            </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1.5rem;">
+            <!-- Pillar 1: Foreign Universities Recognized by Bar Council of India -->
+            <div class="stat-box" style="padding: 1.75rem; border-top: 4px solid var(--brand-red); display: flex; flex-direction: column; justify-content: space-between; position: relative;">
+                <div>
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.85rem;">
+                        <span style="font-size: 0.75rem; font-weight: 800; color: var(--brand-red); text-transform: uppercase; letter-spacing: 0.04em;">
+                            <i class="fas fa-certificate me-1"></i> BCI Official Recognition
+                        </span>
+                        <span class="badge-verification badge-verified" style="font-size: 0.7rem;">Sec 24(1)(c)(iii)</span>
+                    </div>
+                    <h3 style="font-size: 1.25rem; font-weight: 800; color: var(--primary); margin-bottom: 0.75rem; line-height: 1.3;">
+                        <a href="foreign-law-universities" style="color: inherit; text-decoration: none;">Foreign Universities Recognized by BCI</a>
+                    </h3>
+                    <p style="color: var(--text-muted); font-size: 0.875rem; line-height: 1.6; margin-bottom: 1.25rem;">
+                        Pursuant to Section 24 of the Advocates Act, 1961, the Bar Council of India recognizes foreign LL.B. degrees from accredited universities for enrollment across Indian State Bar Councils:
+                    </p>
+
+                    <!-- Key Recognized Jurisdictions -->
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0.65rem; margin-bottom: 1.25rem;">
+                        <div style="background: var(--bg-alt, #f8fafc); border: 1px solid var(--border-color, #e2e8f0); border-radius: var(--radius-sm); padding: 0.65rem 0.75rem;">
+                            <div style="font-weight: 700; font-size: 0.8rem; color: var(--text-main);">🇬🇧 United Kingdom</div>
+                            <div style="font-size: 0.72rem; color: var(--text-muted);">33 Univs (Oxford, Cambridge, UCL, KCL, LSE)</div>
+                        </div>
+                        <div style="background: var(--bg-alt, #f8fafc); border: 1px solid var(--border-color, #e2e8f0); border-radius: var(--radius-sm); padding: 0.65rem 0.75rem;">
+                            <div style="font-weight: 700; font-size: 0.8rem; color: var(--text-main);">🇦🇺 Australia</div>
+                            <div style="font-size: 0.72rem; color: var(--text-muted);">14 Univs (Melbourne, Sydney, UNSW, ANU)</div>
+                        </div>
+                        <div style="background: var(--bg-alt, #f8fafc); border: 1px solid var(--border-color, #e2e8f0); border-radius: var(--radius-sm); padding: 0.65rem 0.75rem;">
+                            <div style="font-weight: 700; font-size: 0.8rem; color: var(--text-main);">🇨🇦 Canada</div>
+                            <div style="font-size: 0.72rem; color: var(--text-muted);">9 Univs (Toronto, McGill, Osgoode Hall, UBC)</div>
+                        </div>
+                        <div style="background: var(--bg-alt, #f8fafc); border: 1px solid var(--border-color, #e2e8f0); border-radius: var(--radius-sm); padding: 0.65rem 0.75rem;">
+                            <div style="font-weight: 700; font-size: 0.8rem; color: var(--text-main);">🇳🇿 NZ &amp; 🇸🇬 Singapore</div>
+                            <div style="font-size: 0.72rem; color: var(--text-muted);">Auckland, Wellington, NUS Singapore</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 0.5rem; padding-top: 1rem; border-top: 1px solid var(--border-color, #e2e8f0);">
+                    <a href="foreign-law-universities" class="btn btn-primary btn-sm" style="flex: 1; justify-content: center;">
+                        <i class="fas fa-list-check"></i> View Full BCI Foreign List
+                    </a>
+                    <a href="aibe" class="btn btn-outline btn-sm" style="flex: 1; justify-content: center;">
+                        <i class="fas fa-certificate"></i> AIBE Qualification Rules
+                    </a>
+                </div>
+            </div>
+
+            <!-- Pillar 2: 5,400+ Indian Law Colleges & Affiliated Universities -->
+            <div class="stat-box" style="padding: 1.75rem; border-top: 4px solid var(--brand-gold); display: flex; flex-direction: column; justify-content: space-between; position: relative;">
+                <div>
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.85rem;">
+                        <span style="font-size: 0.75rem; font-weight: 800; color: var(--brand-gold-dark); text-transform: uppercase; letter-spacing: 0.04em;">
+                            <i class="fas fa-landmark me-1"></i> National Directory
+                        </span>
+                        <span class="badge-verification badge-registered" style="font-size: 0.7rem;">5,400+ Approved</span>
+                    </div>
+                    <h3 style="font-size: 1.25rem; font-weight: 800; color: var(--primary); margin-bottom: 0.75rem; line-height: 1.3;">
+                        <a href="college" style="color: inherit; text-decoration: none;">5,400+ Law Colleges &amp; Universities in India</a>
+                    </h3>
+                    <p style="color: var(--text-muted); font-size: 0.875rem; line-height: 1.6; margin-bottom: 1.1rem;">
+                        Search comprehensive profiles of Bar Council of India approved National Law Universities (NLUs), Central &amp; State faculties, government law colleges, and private law institutions:
+                    </p>
+
+                    <!-- Popular State Filter Chips -->
+                    <div style="margin-bottom: 1.25rem;">
+                        <div style="font-size: 0.7rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 0.5rem;">
+                            Browse Law Colleges by State:
+                        </div>
+                        <div style="display: flex; flex-wrap: wrap; gap: 0.35rem;">
+                            <a href="law-college-search?state=Delhi" class="recent-adv-chip" style="text-decoration: none;">Delhi (NCR)</a>
+                            <a href="law-college-search?state=Maharashtra" class="recent-adv-chip" style="text-decoration: none;">Maharashtra</a>
+                            <a href="law-college-search?state=Uttar+Pradesh" class="recent-adv-chip" style="text-decoration: none;">Uttar Pradesh</a>
+                            <a href="law-college-search?state=Karnataka" class="recent-adv-chip" style="text-decoration: none;">Karnataka</a>
+                            <a href="law-college-search?state=Bihar" class="recent-adv-chip" style="text-decoration: none;">Bihar</a>
+                            <a href="law-college-search?state=West+Bengal" class="recent-adv-chip" style="text-decoration: none;">West Bengal</a>
+                            <a href="law-college-search?state=Tamil+Nadu" class="recent-adv-chip" style="text-decoration: none;">Tamil Nadu</a>
+                            <a href="law-college-search" class="recent-adv-chip-more" style="text-decoration: none;">All 36 States &rarr;</a>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 0.5rem; padding-top: 1rem; border-top: 1px solid var(--border-color, #e2e8f0);">
+                    <a href="college" class="btn btn-primary btn-sm" style="flex: 1; justify-content: center;">
+                        <i class="fas fa-search"></i> Search Law Colleges
+                    </a>
+                    <a href="state-bar-council" class="btn btn-outline btn-sm" style="flex: 1; justify-content: center;">
+                        <i class="fas fa-scale-unbalanced"></i> State Bar Councils
+                    </a>
+                </div>
+            </div>
         </div>
     </div>
 </section>

@@ -1,0 +1,31 @@
+# My Advocate (myadv.in)
+
+> India's Premier Legal Information Platform & Advocate Directory
+
+My Advocate is a comprehensive digital legal portal connecting citizens, legal practitioners, law students, and researchers across India. The platform features verified enrollment records for 161,800+ advocates across 24 State Bar Councils, full-text Central Bare Acts (including the 2023 criminal law reforms: BNS, BNSS, and BSA), judicial court directories, and legal calculation utilities.
+
+## Core Legal Resources & Tools
+
+- [Advocate Directory](https://myadv.in/advocates): Search registered Indian advocates by name, bar council enrollment number, state, district, or court jurisdiction.
+- [Central Bare Acts Repository](https://myadv.in/bare-acts): Complete searchable collection of Indian legislation and statutory provisions.
+- [Bharatiya Nyaya Sanhita (BNS) 2023](https://myadv.in/act-details?id=bns): Full-text statutory sections, definitions, and transition guides for India's primary criminal code.
+- [Bharatiya Nagarik Suraksha Sanhita (BNSS) 2023](https://myadv.in/act-details?id=bnss): India's modernized criminal procedure code, replacing CrPC 1973.
+- [Bharatiya Sakshya Adhiniyam (BSA) 2023](https://myadv.in/act-details?id=bsa): Modernized law of evidence recognizing electronic records and digital forensics.
+- [Courts & Tribunals Directory](https://myadv.in/courts): Direct links and jurisdictional details for the Supreme Court of India, 25 High Courts, and district courts.
+- [State Bar Councils](https://myadv.in/state-bar-council): Official directory and contact details for all 24 State Bar Councils functioning under the Bar Council of India (BCI).
+- [Law Colleges Directory](https://myadv.in/law-college-search): BCI-recognized law universities, national law schools (NLUs), and affiliated law colleges.
+- [AIBE Exam Preparation](https://myadv.in/aibe): Practice tests, previous papers, and syllabus for the All India Bar Examination.
+- [Postal PIN Code Search](https://myadv.in/search/pin-code): Complete all-India post office and PIN code directory.
+- [Bank IFSC Finder](https://myadv.in/search/bank-ifsc): Search bank branch IFSC, MICR, and branch addresses.
+- [GST HSN & SAC Codes](https://myadv.in/search/hsn-sac): Goods and services tax classification directory for legal and business services.
+
+## Contact & Organization
+
+- Platform: My Advocate
+- Official Website: https://myadv.in
+- Support Email: help@myadv.in
+- Telephone: +91-9431426600
+- Address: High Court Enclave, Salempur, New Delhi, India 110001
+- Machine-Readable Alternate: https://myadv.in/?format=markdown
+- MCP Server Card: https://myadv.in/.well-known/mcp/server-card.json
+

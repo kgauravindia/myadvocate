@@ -126,9 +126,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if (empty($error)) {
                 try {
+                    ensureChangeRequestsSchema($db);
+                    $originalSnapshot = [
+                        'name' => $advocate['name'] ?? '',
+                        'mobile' => $advocate['mobile'] ?? '',
+                        'e_no' => $advocate['e_no'] ?? '',
+                        'e_year' => $advocate['e_year'] ?? '',
+                        'bc_id' => $advocate['bc_id'] ?? '',
+                        'e_date' => $advocate['e_date'] ?? ''
+                    ];
                     $stmtReq = $db->prepare("INSERT INTO advocate_change_requests 
-                        (advocate_id, requested_name, requested_mobile, requested_e_no, requested_e_year, requested_bc_id, requested_e_date, reason, document_path, status, created_at) 
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', NOW())");
+                        (advocate_id, requested_name, requested_mobile, requested_e_no, requested_e_year, requested_bc_id, requested_e_date, field_changes, reason, document_path, status, created_at) 
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'PENDING', NOW())");
                     $stmtReq->execute([
                         $advId,
                         $reqName ?: null,
@@ -137,6 +146,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $reqEYear ?: null,
                         $reqBcId ?: null,
                         $reqEDate ?: null,
+                        json_encode($originalSnapshot, JSON_UNESCAPED_UNICODE),
                         $reason,
                         $docFilename
                     ]);

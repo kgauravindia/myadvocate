@@ -124,6 +124,11 @@ if ($googleAdsEnabled === 'INACTIVE' || $googleAdsEnabled === '0' || $googleAdsE
     <meta property="twitter:description" content="<?= $finalMetaDesc ?>">
     <meta property="twitter:image" content="<?= APP_URL ?>/assets/images/logo-dark.png">
 
+    <!-- AI Agent & Machine-Readable Discovery (RFC 8288 / WebMCP) -->
+    <link rel="describedby" type="text/markdown" href="<?= APP_URL ?>/llms.txt" title="Site LLM Summary">
+    <link rel="alternate" type="text/markdown" href="<?= APP_URL ?>/?format=markdown" title="Markdown representation">
+    <link rel="service-desc" type="application/json" href="<?= APP_URL ?>/.well-known/mcp/server-card.json" title="WebMCP Server Card">
+
     <!-- Schema.org Structured Data (JSON-LD) -->
     <script type="application/ld+json">
     {
@@ -148,7 +153,7 @@ if ($googleAdsEnabled === 'INACTIVE' || $googleAdsEnabled === '0' || $googleAdsE
           }
         },
         {
-          "@type": "Organization",
+          "@type": ["Organization", "LegalService", "LocalBusiness"],
           "@id": "https://myadv.in/#organization",
           "name": "My Advocate",
           "url": "https://myadv.in/",
@@ -156,6 +161,26 @@ if ($googleAdsEnabled === 'INACTIVE' || $googleAdsEnabled === '0' || $googleAdsE
             "@type": "ImageObject",
             "url": "https://myadv.in/assets/images/logo-circle.png"
           },
+          "telephone": "+91-9431426600",
+          "email": "help@myadv.in",
+          "priceRange": "$$",
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "Salempur, High Court Enclave",
+            "addressLocality": "New Delhi",
+            "postalCode": "110001",
+            "addressCountry": "IN"
+          },
+          "contactPoint": [
+            {
+              "@type": "ContactPoint",
+              "telephone": "+91-9431426600",
+              "contactType": "customer service",
+              "email": "help@myadv.in",
+              "availableLanguage": ["English", "Hindi"],
+              "areaServed": "IN"
+            }
+          ],
           "sameAs": [
             "https://facebook.com/myadvocateai",
             "https://twitter.com/myadvocateai",
@@ -164,15 +189,171 @@ if ($googleAdsEnabled === 'INACTIVE' || $googleAdsEnabled === '0' || $googleAdsE
             "https://youtube.com/@myadvocateai",
             "https://github.com/kgauravindia/myadvocate"
           ]
+        },
+        {
+          "@type": "Service",
+          "@id": "https://myadv.in/#service-directory",
+          "name": "Indian Advocate Directory & Credential Verification",
+          "serviceType": "Legal Directory & Verification",
+          "provider": {
+            "@id": "https://myadv.in/#organization"
+          },
+          "description": "National directory of 161,800+ Indian advocates indexed across State Bar Councils with digital verification and court practice details.",
+          "areaServed": {
+            "@type": "Country",
+            "name": "India"
+          }
+        },
+        {
+          "@type": "Service",
+          "@id": "https://myadv.in/#service-bare-acts",
+          "name": "Central Bare Acts & Legal Intelligence",
+          "serviceType": "Legal Intelligence & Legislation Repository",
+          "provider": {
+            "@id": "https://myadv.in/#organization"
+          },
+          "description": "Access full text and section-wise legal intelligence for Bharatiya Nyaya Sanhita (BNS), Bharatiya Nagarik Suraksha Sanhita (BNSS), and Bharatiya Sakshya Adhiniyam (BSA).",
+          "areaServed": {
+            "@type": "Country",
+            "name": "India"
+          }
+        },
+        {
+          "@type": "FAQPage",
+          "@id": "https://myadv.in/#faq",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "How do I find and verify an advocate on My Advocate?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Use the search bar on myadv.in to search by advocate name, state bar council enrollment number, court, or city. Verified profiles display a verified badge with bar council credentials."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Are the Bharatiya Nyaya Sanhita (BNS) bare acts available on My Advocate?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Yes, My Advocate hosts the complete 2023 criminal law bare acts including BNS, BNSS, and BSA with section lookups, comparative tables against IPC/CrPC/IEA, and downloadable PDFs."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How can advocates claim or update their profile?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Advocates can search for their enrollment record, click Claim Profile, authenticate via mobile OTP, and submit credential updates along with supporting Bar Council ID cards for review."
+              }
+            }
+          ]
+        },
+        {
+          "@type": "BreadcrumbList",
+          "@id": "https://myadv.in/#breadcrumb",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://myadv.in/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Advocate Directory",
+              "item": "https://myadv.in/advocates"
+            },
+            {
+              "@type": "ListItem",
+              "position": 3,
+              "name": "Central Bare Acts",
+              "item": "https://myadv.in/bare-acts"
+            }
+          ]
         }
       ]
     }
     </script>
 
+    <!-- WebMCP Tool Registration for In-Browser AI Agents -->
+    <script>
+    (function() {
+        function registerWebMCPTools() {
+            var mc = window.navigator && (window.navigator.modelContext || window.modelContext);
+            if (!mc || typeof mc.registerTool !== 'function') return;
+
+            try {
+                // Tool 1: Search Advocates
+                mc.registerTool({
+                    name: 'search_advocates',
+                    description: 'Search 161,800+ verified Indian advocates by name, bar council enrollment number, state, or court.',
+                    inputSchema: {
+                        type: 'object',
+                        properties: {
+                            query: { type: 'string', description: 'Name, bar enrollment number, city, or court to search' }
+                        },
+                        required: ['query']
+                    },
+                    execute: async function(params) {
+                        var q = encodeURIComponent(params.query || '');
+                        return { url: 'https://myadv.in/advocate-search-result.php?name=' + q };
+                    }
+                });
+
+                // Tool 2: Central Bare Acts Lookup
+                mc.registerTool({
+                    name: 'get_bare_act',
+                    description: 'Lookup Indian Central Bare Acts (such as BNS 2023, BNSS 2023, BSA 2023, IPC, CPC, CrPC) by act code and section number.',
+                    inputSchema: {
+                        type: 'object',
+                        properties: {
+                            act_code: { type: 'string', description: 'Act code e.g. bns, bnss, bsa' },
+                            section: { type: 'string', description: 'Optional section number' }
+                        },
+                        required: ['act_code']
+                    },
+                    execute: async function(params) {
+                        var url = 'https://myadv.in/act-details?id=' + encodeURIComponent(params.act_code);
+                        if (params.section) url += '&section=' + encodeURIComponent(params.section);
+                        return { url: url };
+                    }
+                });
+
+                // Tool 3: Postal PIN and Bank IFSC Lookup
+                mc.registerTool({
+                    name: 'lookup_pincode_ifsc',
+                    description: 'Lookup Indian postal PIN code or bank IFSC code details.',
+                    inputSchema: {
+                        type: 'object',
+                        properties: {
+                            type: { type: 'string', enum: ['pincode', 'ifsc'] },
+                            code: { type: 'string', description: '6-digit PIN code or 11-character IFSC code' }
+                        },
+                        required: ['type', 'code']
+                    },
+                    execute: async function(params) {
+                        var endpoint = params.type === 'ifsc' ? '/search/bank-ifsc' : '/search/pin-code';
+                        return { url: 'https://myadv.in' + endpoint + '?q=' + encodeURIComponent(params.code) };
+                    }
+                });
+            } catch (e) {
+                console.debug('WebMCP tool registration notice:', e);
+            }
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', registerWebMCPTools);
+        } else {
+            registerWebMCPTools();
+        }
+    })();
+    </script>
+
     <!-- Fonts & Icons -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
     <!-- Favicon & Touch Icons -->

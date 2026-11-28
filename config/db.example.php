@@ -2,6 +2,11 @@
 // config/db.example.php - Database Configuration Template
 // Copy this file to config/db.php and fill in your database credentials.
 
+// Ensure Indian Standard Time (IST / Asia/Kolkata UTC+05:30) is always set
+if (date_default_timezone_get() !== 'Asia/Kolkata') {
+    date_default_timezone_set('Asia/Kolkata');
+}
+
 define('DB_HOST', 'localhost');
 define('DB_NAME', 'your_database_name');
 define('DB_FALLBACK', 'your_database_fallback');
@@ -36,11 +41,21 @@ class Database {
                     }
                 }
             }
+
+            // Enforce Indian Standard Time (IST / UTC+05:30) for all MySQL operations (NOW(), timestamps, etc.)
+            try {
+                self::$instance->exec("SET time_zone = '+05:30'");
+            } catch (PDOException $tzEx) {
+                // Silent fallback if server prevents session timezone change
+            }
         }
         return self::$instance;
     }
 }
 
-function getDB(): PDO {
-    return Database::getConnection();
+// Global DB instance convenience helper
+if (!function_exists('getDB')) {
+    function getDB(): PDO {
+        return Database::getConnection();
+    }
 }
