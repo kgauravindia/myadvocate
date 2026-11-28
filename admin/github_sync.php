@@ -380,13 +380,31 @@ if ($action) {
             $msg = "Invalid or expired CSRF security token.";
             $msgType = "error";
         }
-    } elseif ($_SERVER['REQUEST_METHOD'] === 'GET' && in_array($action, ['fetch', 'status', 'check', 'update', 'pull', 'log'])) {
+    } elseif ($_SERVER['REQUEST_METHOD'] === 'GET' && in_array($action, ['fetch', 'status', 'check', 'update', 'pull', 'log', 'force_pull', 'reset_pull', 'online_update', 'stash_pull'])) {
         $validRequest = true;
     }
 }
 
 if ($validRequest) {
-    if ($useCliMode) {
+    $requestedEngine = $_REQUEST['engine'] ?? '';
+    if ($action === 'online_update' || $requestedEngine === 'online' || !$useCliMode) {
+        // --- ONLINE API ENGINE EXECUTION (NO CLI REQUIRED / EMERGENCY BYPASS) ---
+        $executedCommand = "GitHub Direct Update (Archive Extraction, ignoring app_new/)";
+        $zipRes = updateFromGitHubZip($repoOwner, $repoName, $defaultBranch, $repoDir, $versionFile);
+        $executionTime = $zipRes['time'];
+        $commandOutput = $zipRes['log'];
+
+        if ($zipRes['success']) {
+            $msg = $zipRes['message'];
+            $msgType = "success";
+            $vInfo = getLocalVersionInfo($versionFile, $repoDir);
+            $lastCommit['hash'] = $vInfo['commit'];
+            $lastCommit['subject'] = $vInfo['message'];
+        } else {
+            $msg = $zipRes['message'];
+            $msgType = "error";
+        }
+    } elseif ($useCliMode) {
         // --- CLI ENGINE EXECUTION ---
         switch ($action) {
             case 'fetch':
@@ -407,7 +425,16 @@ if ($validRequest) {
 
             case 'update':
             case 'pull':
-                $pullArgs = 'pull origin ' . escapeshellarg($currentBranch);
+                $targetBranch = ($currentBranch && $currentBranch !== 'HEAD') ? $currentBranch : $defaultBranch;
+                // If in detached HEAD state, auto-checkout main branch first
+                if ($currentBranch === 'HEAD') {
+                    $co = executeGit('checkout -B ' . escapeshellarg($targetBranch) . ' origin/' . escapeshellarg($targetBranch), $repoDir, $gitBin);
+                    if ($co['code'] === 0) {
+                        $currentBranch = $targetBranch;
+                    }
+                }
+
+                $pullArgs = 'pull origin ' . escapeshellarg($targetBranch);
                 $res = executeGit($pullArgs, $repoDir, $gitBin);
                 $executedCommand = $res['cmd'];
                 $executionTime = $res['time'];
@@ -415,31 +442,80 @@ if ($validRequest) {
 
                 if ($res['code'] === 0) {
                     if (stripos($commandOutput, 'Already up to date') !== false) {
-                        $msg = "Repository is already up to date with https://github.com/kgauravindia/myadvocate.git ({$currentBranch})!";
+                        $msg = "Repository is already up to date with origin/{$targetBranch}!";
                         $msgType = "info";
                     } else {
-                        $msg = "Successfully updated codebase from https://github.com/kgauravindia/myadvocate.git ({$currentBranch})!";
+                        $msg = "Successfully updated codebase from origin/{$targetBranch}!";
                         $msgType = "success";
                     }
                 } else {
-                    $msg = "Git pull exited with code {$res['code']}. If local modified files prevent merge, try 'Stash & Update'.";
+                    $msg = "Git pull exited with code {$res['code']}. Click 'Force Sync' or 'Cloud ZIP Update' below to resolve.";
                     $msgType = "error";
                 }
                 break;
 
-            case 'stash_pull':
-                $cmdChain = 'stash && git pull origin ' . escapeshellarg($currentBranch) . ' && git stash pop';
-                $res = executeGit($cmdChain, $repoDir, $gitBin);
-                $executedCommand = $res['cmd'];
-                $executionTime = $res['time'];
-                $commandOutput = trim($res['stdout'] . "\n" . $res['stderr']);
+            case 'force_pull':
+            case 'reset_pull':
+                $targetBranch = $defaultBranch; // always main
+                $dbPath = $repoDir . '/config/db.php';
+                $dbBackup = file_exists($dbPath) ? file_get_contents($dbPath) : '';
 
-                if ($res['code'] === 0) {
-                    $msg = "Stashed local changes, pulled updates from GitHub, and reapplied stash successfully!";
+                $steps = [
+                    'fetch --prune origin',
+                    'checkout -B ' . escapeshellarg($targetBranch) . ' origin/' . escapeshellarg($targetBranch),
+                    'reset --hard origin/' . escapeshellarg($targetBranch)
+                ];
+                $logs = [];
+                $allOk = true;
+                foreach ($steps as $st) {
+                    $r = executeGit($st, $repoDir, $gitBin);
+                    $logs[] = "$> git " . $st . "\n" . trim($r['stdout'] . "\n" . $r['stderr']);
+                    if ($r['code'] !== 0) {
+                        $allOk = false;
+                    }
+                }
+
+                if ($dbBackup && file_exists($dbPath)) {
+                    file_put_contents($dbPath, $dbBackup);
+                }
+
+                $executedCommand = "git fetch && git checkout -B {$targetBranch} && git reset --hard";
+                $commandOutput = implode("\n\n", $logs);
+                if ($allOk) {
+                    $msg = "Successfully force-aligned server to origin/{$targetBranch}! All latest commits applied.";
+                    $msgType = "success";
+                    $currentBranch = $targetBranch;
+                } else {
+                    $msg = "Force sync completed with warnings. See output below.";
+                    $msgType = "warning";
+                }
+                break;
+
+            case 'stash_pull':
+                $targetBranch = ($currentBranch && $currentBranch !== 'HEAD') ? $currentBranch : $defaultBranch;
+                $logs = [];
+                $r1 = executeGit('stash', $repoDir, $gitBin);
+                $logs[] = "$> git stash\n" . trim($r1['stdout'] . "\n" . $r1['stderr']);
+
+                if ($currentBranch === 'HEAD') {
+                    $rCo = executeGit('checkout -B ' . escapeshellarg($targetBranch) . ' origin/' . escapeshellarg($targetBranch), $repoDir, $gitBin);
+                    $logs[] = "$> git checkout -B {$targetBranch} origin/{$targetBranch}\n" . trim($rCo['stdout'] . "\n" . $rCo['stderr']);
+                }
+
+                $r2 = executeGit('pull origin ' . escapeshellarg($targetBranch), $repoDir, $gitBin);
+                $logs[] = "$> git pull origin {$targetBranch}\n" . trim($r2['stdout'] . "\n" . $r2['stderr']);
+
+                $r3 = executeGit('stash pop', $repoDir, $gitBin);
+                $logs[] = "$> git stash pop\n" . trim($r3['stdout'] . "\n" . $r3['stderr']);
+
+                $executedCommand = "git stash -> git pull -> git stash pop";
+                $commandOutput = implode("\n\n", $logs);
+                if ($r2['code'] === 0) {
+                    $msg = "Stashed local changes, pulled updates from GitHub, and restored local files!";
                     $msgType = "success";
                 } else {
-                    $msg = "Stash & Pull completed with warnings/code {$res['code']}. See output below.";
-                    $msgType = "warning";
+                    $msg = "Stash & Pull finished with exit code {$r2['code']}. See output below.";
+                    $msgType = "error";
                 }
                 break;
 
@@ -1124,6 +1200,34 @@ if ($useCliMode && $currentBranch !== 'unknown') {
                     <input type="hidden" name="action" value="status">
                     <button type="submit" class="btn btn-outline w-100" style="padding: 0.75rem; border-radius: 8px; font-size: 0.875rem; font-weight: 700; border: 1.5px solid #cbd5e1;">
                         <i class="fas fa-rotate"></i> Refresh State
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Conflict Resolution & Emergency Bypass Options -->
+        <div style="background: #fffbeb; border: 1.5px solid #fde68a; border-radius: 12px; padding: 1.25rem 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+            <div>
+                <strong style="color: #92400e; font-size: 0.9rem; display: flex; align-items: center; gap: 0.4rem;">
+                    <i class="fas fa-triangle-exclamation" style="color: #d97706;"></i> Having Pull Conflicts, Detached HEAD, or Merge Errors?
+                </strong>
+                <p style="color: #b45309; font-size: 0.8rem; margin: 0.25rem 0 0; line-height: 1.4;">
+                    If 1-Click Update fails due to modified files or branch state, use <strong>Force Sync</strong> to reset to <code>origin/main</code> or <strong>Cloud ZIP</strong> to extract files directly.
+                </p>
+            </div>
+            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                <form action="github_sync.php" method="POST" onsubmit="return confirm('Force reset active server to origin/main? Any conflicting files will be aligned with GitHub, but local config/db.php is strictly preserved.');" style="margin: 0;">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken) ?>">
+                    <input type="hidden" name="action" value="force_pull">
+                    <button type="submit" class="btn btn-warning btn-sm" style="background: #f59e0b; color: #ffffff; font-weight: 700; border: none; padding: 0.5rem 0.85rem; border-radius: 6px;">
+                        <i class="fas fa-bolt"></i> Force Sync (Reset to main)
+                    </button>
+                </form>
+                <form action="github_sync.php" method="POST" onsubmit="return confirm('Download repository archive from GitHub and extract directly (bypassing Git CLI)?');" style="margin: 0;">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken) ?>">
+                    <input type="hidden" name="action" value="online_update">
+                    <button type="submit" class="btn btn-danger btn-sm" style="background: #dc2626; color: #ffffff; font-weight: 700; border: none; padding: 0.5rem 0.85rem; border-radius: 6px;">
+                        <i class="fas fa-file-zipper"></i> Cloud ZIP Update
                     </button>
                 </form>
             </div>
