@@ -88,7 +88,45 @@ if ($googleAdsEnabled === 'INACTIVE' || $googleAdsEnabled === '0' || $googleAdsE
     <meta name="description" content="<?= $finalMetaDesc ?>">
     <meta name="keywords" content="<?= isset($pageKeywords) ? sanitize($pageKeywords) : 'advocate search, bare acts download, high court case status, law colleges india, legal resources, all india bar examination, aibe prep, vakil search' ?>">
     <meta name="author" content="OfferPlant">
-    <link rel="canonical" href="<?= (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? "https" : "http") . "://$_SERVER[HTTP_HOST]$_SERVER[REQUEST_URI]" ?>">
+    <?php
+    // Canonical URL Normalization Engine (Resolves Search Console canonical & duplicate page issues)
+    if (!empty($canonicalUrl)) {
+        $finalCanonicalUrl = $canonicalUrl;
+    } else {
+        $rawUri = $_SERVER['REQUEST_URI'] ?? '/';
+        $pathOnly = strtok($rawUri, '?');
+        if ($pathOnly !== '/' && substr($pathOnly, -1) === '/') {
+            $pathOnly = rtrim($pathOnly, '/');
+        }
+        // Normalize aliases to canonical endpoints
+        if ($pathOnly === '/index.php' || $pathOnly === '/index') $pathOnly = '/';
+        if ($pathOnly === '/bare-acts') $pathOnly = '/acts';
+        if ($pathOnly === '/advocates') $pathOnly = '/advocate-search-result';
+        if ($pathOnly === '/college') $pathOnly = '/law-college-search';
+        if ($pathOnly === '/pin-code' || $pathOnly === '/pincode') $pathOnly = '/search/pin-code';
+        if ($pathOnly === '/bank-ifsc' || $pathOnly === '/ifsc') $pathOnly = '/search/bank-ifsc';
+        if ($pathOnly === '/hsn-sac' || $pathOnly === '/hsn' || $pathOnly === '/sac') $pathOnly = '/search/hsn-sac';
+
+        $baseCanonical = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? "https" : "http") . "://" . ($_SERVER['HTTP_HOST'] ?? 'myadv.in');
+        $finalCanonicalUrl = $baseCanonical . $pathOnly;
+
+        // Keep essential indexable parameters (search keyword, state, district, page, id)
+        $allowedGet = [];
+        if (!empty($_GET['q'])) $allowedGet['q'] = trim((string)$_GET['q']);
+        if (!empty($_GET['state'])) $allowedGet['state'] = trim((string)$_GET['state']);
+        if (!empty($_GET['district'])) $allowedGet['district'] = trim((string)$_GET['district']);
+        if (!empty($_GET['id']) && (is_numeric($_GET['id']) || in_array($_GET['id'], ['bns', 'bnss', 'bsa']))) {
+            $allowedGet['id'] = $_GET['id'];
+        }
+        if (!empty($_GET['page']) && (int)$_GET['page'] > 1) {
+            $allowedGet['page'] = (int)$_GET['page'];
+        }
+        if (!empty($allowedGet)) {
+            $finalCanonicalUrl .= '?' . http_build_query($allowedGet);
+        }
+    }
+    ?>
+    <link rel="canonical" href="<?= htmlspecialchars($finalCanonicalUrl) ?>">
     <?php if (!empty($pageBaseUrl)): ?>
     <base href="<?= htmlspecialchars($pageBaseUrl) ?>">
     <?php endif; ?>

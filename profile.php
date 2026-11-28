@@ -242,23 +242,31 @@ $canonicalUrl = APP_URL . '/' . getAdvocateUrl($advocate);
 $pageTitle = (($advocate['name'] ?? '') ?: 'Advocate Profile') . " - Advocate Directory";
 $pageDescription = "Official digital profile for Advocate " . ($advocate['name'] ?? '') . ", practicing at " . $courtName . ", " . $districtName . ", " . $stateName . ".";
 
-// Fetch Related Advocates (from same district or state) with Profile Completeness Priority
+// Fetch Related Advocates (from same district or state) with performance optimization
 $relatedAdvocates = [];
-try {
-    $rStmt = $db->prepare("SELECT id, name, photo, practice_area, public_url, plan_type, type, state_code, district_code, e_no, e_year, court, mobile, email, about, id_proof 
-                           FROM advocate 
-                           WHERE type IN ('ACTIVE', 'VERIFIED') AND type NOT IN ('PENDING', 'BLOCK', 'DIED') AND (status != 'BLOCK' OR status IS NULL) AND id != ? AND (district_code = ? OR state_code = ?) 
-                           ORDER BY (district_code = ?) DESC,
-                           (
-                               (CASE WHEN photo IS NOT NULL AND photo != '' AND photo != '0' THEN 20 ELSE 0 END) +
-                               (CASE WHEN id_proof IS NOT NULL AND id_proof != '' AND id_proof != '0' THEN 20 ELSE 0 END) +
-                               (CASE WHEN public_url IS NOT NULL AND public_url != '' THEN 15 ELSE 0 END) +
-                               (CASE WHEN practice_area IS NOT NULL AND practice_area != '' AND practice_area != 'Array' THEN 15 ELSE 0 END)
-                           ) DESC, id DESC LIMIT 3");
-    $rStmt->execute([(int)$advocate['id'], $advocate['district_code'] ?? '', $advocate['state_code'] ?? '', $advocate['district_code'] ?? '']);
-    $relatedAdvocates = $rStmt->fetchAll();
-} catch (Exception $e) {
-    $relatedAdvocates = [];
+if (!isCrawlerBot()) {
+    try {
+        $distCode = $advocate['district_code'] ?? '';
+        $stCode = $advocate['state_code'] ?? '';
+        if (!empty($distCode)) {
+            $rStmt = $db->prepare("SELECT id, name, photo, practice_area, public_url, plan_type, type, state_code, district_code, e_no, e_year, court, mobile, email, about, id_proof 
+                                   FROM advocate 
+                                   WHERE district_code = ? AND id != ? AND (status != 'BLOCK' OR status IS NULL) AND type IN ('ACTIVE', 'VERIFIED')
+                                   ORDER BY id DESC LIMIT 3");
+            $rStmt->execute([$distCode, (int)$advocate['id']]);
+            $relatedAdvocates = $rStmt->fetchAll();
+        }
+        if (empty($relatedAdvocates) && !empty($stCode)) {
+            $rStmt = $db->prepare("SELECT id, name, photo, practice_area, public_url, plan_type, type, state_code, district_code, e_no, e_year, court, mobile, email, about, id_proof 
+                                   FROM advocate 
+                                   WHERE state_code = ? AND id != ? AND (status != 'BLOCK' OR status IS NULL) AND type IN ('ACTIVE', 'VERIFIED')
+                                   ORDER BY id DESC LIMIT 3");
+            $rStmt->execute([$stCode, (int)$advocate['id']]);
+            $relatedAdvocates = $rStmt->fetchAll();
+        }
+    } catch (Exception $e) {
+        $relatedAdvocates = [];
+    }
 }
 
 require_once INCLUDES_PATH . '/header.php';

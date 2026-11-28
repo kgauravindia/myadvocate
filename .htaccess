@@ -96,12 +96,15 @@ RewriteRule ^mission-and-vision/?$ mission-vision.php [QSA,L]
 RewriteRule ^mission/?$ mission-vision.php [QSA,L]
 RewriteRule ^vision/?$ mission-vision.php [QSA,L]
 
-# 9. Search & Bare Acts Aliases
-RewriteRule ^advocates/?$ advocate-search-result.php [QSA,L]
-RewriteRule ^bare-acts/?$ acts.php [QSA,L]
+# 9. Canonical 301 Redirects for Duplicate / Legacy Aliases (Resolves Search Console Duplicate Issues)
+RewriteCond %{THE_REQUEST} ^[A-Z]{3,9}\ /index(\.php)?[\ ?] [NC]
+RewriteRule ^index(\.php)?$ / [R=301,L]
+
+RewriteRule ^advocates/?$ /advocate-search-result [R=301,L]
+RewriteRule ^bare-acts/?$ /acts [R=301,L]
+RewriteRule ^search-by-year/?$ /advocate-search-result-by-year [R=301,L]
+RewriteRule ^search-by-mobile/?$ /advocate-search-result-by-mobile [R=301,L]
 RewriteRule ^search/?$ search/index.php [QSA,L]
-RewriteRule ^search-by-year/?$ advocate-search-result-by-year.php [QSA,L]
-RewriteRule ^search-by-mobile/?$ advocate-search-result-by-mobile.php [QSA,L]
 
 # 10. Fallback 404 Error Document
 ErrorDocument 404 /404.php

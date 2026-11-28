@@ -146,22 +146,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $allCount = 0;
 $pendingCount = 0;
 $activeCount = 0;
+$updatedCount = 0;
 try {
     $allCount = (int)$db->query("SELECT COUNT(*) FROM advocate")->fetchColumn();
     $pendingCount = (int)$db->query("SELECT COUNT(*) FROM advocate WHERE type = 'PENDING'")->fetchColumn();
     $activeCount = (int)$db->query("SELECT COUNT(*) FROM advocate WHERE type = 'ACTIVE' OR type = 'VERIFIED'")->fetchColumn();
+    $updatedCount = (int)$db->query("SELECT COUNT(*) FROM advocate WHERE updated_at IS NOT NULL AND updated_at != created_at")->fetchColumn();
 } catch (Exception $e) {}
 
 $search = sanitize($_GET['q'] ?? '');
 $state = sanitize($_GET['state'] ?? '');
 $plan = sanitize($_GET['plan'] ?? '');
 $type = sanitize($_GET['type'] ?? '');
+$sort = sanitize($_GET['sort'] ?? 'id_desc');
+$updatedPeriod = sanitize($_GET['updated'] ?? '');
 $page = max(1, (int)($_GET['page'] ?? 1));
 $perPage = 25;
 $offset = ($page - 1) * $perPage;
 
-$sql = "SELECT a.*, bc.url_1 AS bc_verify_url, bc.name AS bc_name, bc.code AS bc_code FROM advocate a LEFT JOIN bc ON (bc.id = a.bc_id OR (a.bc_id IS NULL AND bc.state_code = a.state_code)) WHERE 1=1";
-$countSql = "SELECT COUNT(*) FROM advocate a WHERE 1=1";
+$sql = "SELECT a.*, bc.url_1 AS bc_verify_url, bc.name AS bc_name, bc.code AS bc_code,
+               ad.last_update_summary, ad.last_update_fields, ad.last_updated_at AS profile_updated_at, ad.update_history
+        FROM advocate a 
+        LEFT JOIN bc ON (bc.id = a.bc_id OR (a.bc_id IS NULL AND bc.state_code = a.state_code))
+        LEFT JOIN advocate_data ad ON ad.advocate_id = a.id
+        WHERE 1=1";
+$countSql = "SELECT COUNT(*) FROM advocate a LEFT JOIN advocate_data ad ON ad.advocate_id = a.id WHERE 1=1";
 $params = [];
 
 if (!empty($search)) {
@@ -205,6 +214,23 @@ if (!empty($type)) {
     }
 }
 
+// Filter by profile update recency
+if (!empty($updatedPeriod)) {
+    if ($updatedPeriod === 'today') {
+        $sql .= " AND (a.updated_at >= CURDATE() OR ad.last_updated_at >= CURDATE())";
+        $countSql .= " AND (a.updated_at >= CURDATE() OR ad.last_updated_at >= CURDATE())";
+    } elseif ($updatedPeriod === '7days') {
+        $sql .= " AND (a.updated_at >= DATE_SUB(NOW(), INTERVAL 7 DAY) OR ad.last_updated_at >= DATE_SUB(NOW(), INTERVAL 7 DAY))";
+        $countSql .= " AND (a.updated_at >= DATE_SUB(NOW(), INTERVAL 7 DAY) OR ad.last_updated_at >= DATE_SUB(NOW(), INTERVAL 7 DAY))";
+    } elseif ($updatedPeriod === '30days') {
+        $sql .= " AND (a.updated_at >= DATE_SUB(NOW(), INTERVAL 30 DAY) OR ad.last_updated_at >= DATE_SUB(NOW(), INTERVAL 30 DAY))";
+        $countSql .= " AND (a.updated_at >= DATE_SUB(NOW(), INTERVAL 30 DAY) OR ad.last_updated_at >= DATE_SUB(NOW(), INTERVAL 30 DAY))";
+    } elseif ($updatedPeriod === 'any') {
+        $sql .= " AND ((a.updated_at IS NOT NULL AND a.updated_at != a.created_at) OR ad.last_updated_at IS NOT NULL)";
+        $countSql .= " AND ((a.updated_at IS NOT NULL AND a.updated_at != a.created_at) OR ad.last_updated_at IS NOT NULL)";
+    }
+}
+
 try {
     $countStmt = $db->prepare($countSql);
     $countStmt->execute($params);
@@ -215,7 +241,21 @@ try {
 
 $totalPages = ceil($totalCount / $perPage);
 
-$sql .= " ORDER BY a.id DESC LIMIT $perPage OFFSET $offset";
+// Sorting order
+if ($sort === 'updated') {
+    $sql .= " ORDER BY COALESCE(ad.last_updated_at, a.updated_at) DESC, a.id DESC";
+} elseif ($sort === 'updated_asc') {
+    $sql .= " ORDER BY COALESCE(ad.last_updated_at, a.updated_at) ASC, a.id ASC";
+} elseif ($sort === 'created') {
+    $sql .= " ORDER BY a.created_at DESC, a.id DESC";
+} elseif ($sort === 'name') {
+    $sql .= " ORDER BY a.name ASC, a.id DESC";
+} elseif ($sort === 'id_asc') {
+    $sql .= " ORDER BY a.id ASC";
+} else {
+    $sql .= " ORDER BY a.id DESC";
+}
+$sql .= " LIMIT $perPage OFFSET $offset";
 try {
     $stmt = $db->prepare($sql);
     $stmt->execute($params);
@@ -247,8 +287,11 @@ try {
 
 <!-- Quick Status Pills -->
 <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap;">
-    <a href="advocates.php" class="btn btn-sm <?= empty($type) ? 'btn-dark' : 'btn-outline' ?>" style="font-size: 0.8rem; padding: 0.3rem 0.75rem; border-radius: 9999px;">
+    <a href="advocates.php" class="btn btn-sm <?= empty($type) && empty($updatedPeriod) && $sort !== 'updated' ? 'btn-dark' : 'btn-outline' ?>" style="font-size: 0.8rem; padding: 0.3rem 0.75rem; border-radius: 9999px;">
         All Advocates (<?= number_format($allCount) ?>)
+    </a>
+    <a href="advocates.php?sort=updated" class="btn btn-sm <?= $sort === 'updated' || !empty($updatedPeriod) ? 'btn-dark' : 'btn-outline' ?>" style="font-size: 0.8rem; padding: 0.3rem 0.75rem; border-radius: 9999px; <?= $sort === 'updated' || !empty($updatedPeriod) ? 'background: #059669; border-color: #059669; color: #ffffff;' : 'color: #047857; border-color: #a7f3d0; background: #ecfdf5;' ?>">
+        <i class="fas fa-clock-rotate-left"></i> Recently Updated (<?= number_format($updatedCount) ?>)
     </a>
     <a href="advocates.php?type=PENDING" class="btn btn-sm <?= $type === 'PENDING' ? 'btn-primary' : 'btn-outline' ?>" style="font-size: 0.8rem; padding: 0.3rem 0.75rem; border-radius: 9999px; <?= $type === 'PENDING' ? 'background: #f59e0b; border-color: #f59e0b; color: #ffffff;' : 'color: #b45309; border-color: #fcd34d; background: #fffbeb;' ?>">
         <i class="fas fa-clock"></i> Pending Verification (<?= number_format($pendingCount) ?>)
@@ -260,10 +303,30 @@ try {
 
 <!-- Search / Filter Bar -->
 <div class="stat-box" style="margin-bottom: 1.5rem; padding: 1.25rem;">
-    <form action="advocates.php" method="GET" style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr auto; gap: 0.75rem; align-items: flex-end;">
-        <div>
+    <form action="advocates.php" method="GET" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)) auto; gap: 0.75rem; align-items: flex-end;">
+        <div style="grid-column: span 2; min-width: 220px;">
             <label class="filter-label">Search Query</label>
             <input type="text" name="q" value="<?= sanitize($search) ?>" placeholder="Name, Mobile, Enrollment..." class="filter-input">
+        </div>
+        <div>
+            <label class="filter-label">Sort Order</label>
+            <select name="sort" class="filter-select">
+                <option value="id_desc" <?= $sort === 'id_desc' ? 'selected' : '' ?>>Newest ID (Default)</option>
+                <option value="updated" <?= $sort === 'updated' ? 'selected' : '' ?>>Last Updated (Recent First)</option>
+                <option value="created" <?= $sort === 'created' ? 'selected' : '' ?>>Registration Date (Newest)</option>
+                <option value="name" <?= $sort === 'name' ? 'selected' : '' ?>>Advocate Name (A-Z)</option>
+                <option value="id_asc" <?= $sort === 'id_asc' ? 'selected' : '' ?>>Oldest ID</option>
+            </select>
+        </div>
+        <div>
+            <label class="filter-label">Update Activity</label>
+            <select name="updated" class="filter-select">
+                <option value="">All Activity</option>
+                <option value="any" <?= $updatedPeriod === 'any' ? 'selected' : '' ?>>Updated Profiles Only</option>
+                <option value="today" <?= $updatedPeriod === 'today' ? 'selected' : '' ?>>Updated Today</option>
+                <option value="7days" <?= $updatedPeriod === '7days' ? 'selected' : '' ?>>Updated in Last 7 Days</option>
+                <option value="30days" <?= $updatedPeriod === '30days' ? 'selected' : '' ?>>Updated in Last 30 Days</option>
+            </select>
         </div>
         <div>
             <label class="filter-label">State Bar Council</label>
@@ -420,15 +483,30 @@ try {
                                             <span style="font-size: 0.68rem; color: #64748b; font-weight: 500;"><?= date('h:i A', strtotime($adv['created_at'])) ?></span>
                                         <?php endif; ?>
                                     </div>
-                                    <div style="display: flex; align-items: center; gap: 0.35rem; margin-top: 0.15rem;" title="Last Updated: <?= !empty($adv['updated_at']) ? date('d M Y, h:i A', strtotime($adv['updated_at'])) : 'Not updated' ?>">
-                                        <i class="fas fa-clock-rotate-left" style="color: <?= !empty($adv['updated_at']) && $adv['updated_at'] !== '0000-00-00 00:00:00' ? '#16a34a' : 'var(--text-light)' ?>; font-size: 0.68rem; width: 12px; text-align: center;"></i>
-                                        <span style="font-weight: 600; color: <?= !empty($adv['updated_at']) && $adv['updated_at'] !== '0000-00-00 00:00:00' ? '#15803d' : '#94a3b8' ?>;">
-                                            <?= !empty($adv['updated_at']) && $adv['updated_at'] !== '0000-00-00 00:00:00' ? date('d M Y', strtotime($adv['updated_at'])) : 'Not updated' ?>
+                                    <?php 
+                                        $displayUpdated = !empty($adv['profile_updated_at']) ? $adv['profile_updated_at'] : (!empty($adv['updated_at']) ? $adv['updated_at'] : null);
+                                        $isRecentlyUpdated = false;
+                                        if ($displayUpdated && $displayUpdated !== '0000-00-00 00:00:00') {
+                                            $upTime = strtotime($displayUpdated);
+                                            $isRecentlyUpdated = ($upTime >= (time() - 86400 * 7));
+                                        }
+                                    ?>
+                                    <div style="display: flex; align-items: center; gap: 0.35rem; margin-top: 0.15rem;" title="Last Updated: <?= !empty($displayUpdated) ? date('d M Y, h:i A', strtotime($displayUpdated)) : 'Not updated' ?>">
+                                        <i class="fas fa-clock-rotate-left" style="color: <?= !empty($displayUpdated) && $displayUpdated !== '0000-00-00 00:00:00' ? ($isRecentlyUpdated ? '#059669' : '#16a34a') : 'var(--text-light)' ?>; font-size: 0.68rem; width: 12px; text-align: center;"></i>
+                                        <span style="font-weight: 600; color: <?= !empty($displayUpdated) && $displayUpdated !== '0000-00-00 00:00:00' ? ($isRecentlyUpdated ? '#047857' : '#15803d') : '#94a3b8' ?>;">
+                                            <?= !empty($displayUpdated) && $displayUpdated !== '0000-00-00 00:00:00' ? date('d M Y', strtotime($displayUpdated)) : 'Not updated' ?>
                                         </span>
-                                        <?php if (!empty($adv['updated_at']) && $adv['updated_at'] !== '0000-00-00 00:00:00'): ?>
-                                            <span style="font-size: 0.68rem; color: #16a34a; font-weight: 600;"><?= date('h:i A', strtotime($adv['updated_at'])) ?></span>
+                                        <?php if (!empty($displayUpdated) && $displayUpdated !== '0000-00-00 00:00:00'): ?>
+                                            <span style="font-size: 0.68rem; color: #16a34a; font-weight: 600;"><?= date('h:i A', strtotime($displayUpdated)) ?></span>
                                         <?php endif; ?>
                                     </div>
+                                    <?php if (!empty($adv['last_update_summary'])): ?>
+                                        <div style="margin-top: 0.2rem;">
+                                            <span class="badge" style="background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; font-size: 0.65rem; padding: 1px 5px; border-radius: 4px; display: inline-flex; align-items: center; gap: 3px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="Recent Profile Updates: <?= sanitize($adv['last_update_summary']) ?>">
+                                                <i class="fas fa-pen-to-square"></i> <?= sanitize($adv['last_update_summary']) ?>
+                                            </span>
+                                        </div>
+                                    <?php endif; ?>
                                 </div>
                             </td>
                             <td style="white-space: nowrap; text-align: right;">

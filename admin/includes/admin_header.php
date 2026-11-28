@@ -383,8 +383,13 @@ try {
             <div class="admin-nav-section-title">Advocates Management</div>
             <ul class="admin-nav">
                 <li>
-                    <a href="advocates.php" class="admin-nav-link <?= $currentAdminPage === 'advocates' && empty($_GET['type']) ? 'active' : '' ?>">
+                    <a href="advocates.php" class="admin-nav-link <?= $currentAdminPage === 'advocates' && empty($_GET['type']) && (($_GET['sort'] ?? '') !== 'updated') ? 'active' : '' ?>">
                         <span class="admin-nav-link-content"><i class="fas fa-user-tie"></i> Manage Advocates</span>
+                    </a>
+                </li>
+                <li>
+                    <a href="advocates.php?sort=updated" class="admin-nav-link <?= $currentAdminPage === 'advocates' && ($_GET['sort'] ?? '') === 'updated' ? 'active' : '' ?>">
+                        <span class="admin-nav-link-content"><i class="fas fa-clock-rotate-left" style="color: #10b981;"></i> Recently Updated</span>
                     </a>
                 </li>
                 <li>

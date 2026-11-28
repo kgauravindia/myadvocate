@@ -1093,10 +1093,20 @@ function detectClientPlatform(): string {
 }
 
 /**
+ * Check if the current visitor is an automated search engine crawler or bot
+ */
+function isCrawlerBot(): bool {
+    $ua = strtolower($_SERVER['HTTP_USER_AGENT'] ?? '');
+    if (empty($ua)) return false;
+    return (bool)preg_match('/(bot|crawler|spider|slurp|googlebot|bingbot|yandex|baidu|duckduckbot|facebookexternalhit|whatsapp|twitterbot|pinterest|semrush|ahrefs|dotbot|bytespider|applebot)/i', $ua);
+}
+
+/**
  * Record advocate seen event in advocate_data table (1 row per advocate)
  */
 function recordAdvocateSeen(int $advocateId, ?string $platform = null): void {
     if ($advocateId <= 0) return;
+    if (isCrawlerBot()) return; // Never trigger database write locks on crawler sweeps
     $platform = $platform ?: detectClientPlatform();
     
     try {

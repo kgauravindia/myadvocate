@@ -4,6 +4,7 @@ Disallow: /api/
 Disallow: /opex/
 Disallow: /ais/
 Disallow: /config/
+Crawl-delay: 1
 
 # Content Signals (AI Agent & Content Usage Directives)
 Content-Signal: search=yes, ai-train=no

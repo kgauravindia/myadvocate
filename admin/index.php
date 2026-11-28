@@ -58,6 +58,12 @@ try {
 $pendingAdvocatesList = [];
 $activeAdvocatesList = [];
 $recentAdvocatesList = [];
+$updatedAdvocatesList = [];
+$updatedAdvocatesCount = 0;
+
+try {
+    $updatedAdvocatesCount = (int)$db->query("SELECT COUNT(*) FROM advocate WHERE updated_at IS NOT NULL AND updated_at != created_at")->fetchColumn();
+} catch (Exception $e) {}
 
 try {
     // 1. Pending Advocates (Require document / bar verification)
@@ -91,6 +97,19 @@ try {
         LIMIT 8
     ");
     $recentAdvocatesList = $stmtRecent->fetchAll(PDO::FETCH_ASSOC);
+
+    // 4. Recently Updated Advocates
+    $stmtUpdated = $db->query("
+        SELECT a.*, bc.url_1 AS bc_verify_url, bc.name AS bc_name, bc.code AS bc_code,
+               ad.last_update_summary, ad.last_updated_at AS profile_updated_at
+        FROM advocate a 
+        LEFT JOIN bc ON (bc.id = a.bc_id OR (a.bc_id IS NULL AND bc.state_code = a.state_code)) 
+        LEFT JOIN advocate_data ad ON ad.advocate_id = a.id
+        WHERE a.updated_at IS NOT NULL
+        ORDER BY COALESCE(ad.last_updated_at, a.updated_at) DESC, a.id DESC 
+        LIMIT 8
+    ");
+    $updatedAdvocatesList = $stmtUpdated->fetchAll(PDO::FETCH_ASSOC);
 } catch (Exception $e) {}
 
 // Recent Grievances / Inquiries
@@ -141,7 +160,7 @@ try {
 <?php endif; ?>
 
 <!-- Primary Advocate Status KPI Grid -->
-<div class="profile-stats-grid" style="grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); margin-bottom: 1.5rem; gap: 1.25rem;">
+<div class="profile-stats-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: 1.5rem; gap: 1.25rem;">
     <!-- Pending Advocates Card -->
     <a href="advocates.php?type=PENDING" style="text-decoration: none; color: inherit; display: block;">
         <div class="stat-box" style="border-left: 5px solid #f59e0b; background: <?= $pendingAdvocates > 0 ? '#fffdf7' : '#ffffff' ?>; transition: transform 0.2s, box-shadow 0.2s; cursor: pointer;" onmouseover="this.style.transform='translateY(-3px)'; this.style.boxShadow='0 10px 25px rgba(245, 158, 11, 0.15)';" onmouseout="this.style.transform='none'; this.style.boxShadow='none';">
@@ -159,6 +178,27 @@ try {
             <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.35rem; display: flex; justify-content: space-between; align-items: center;">
                 <span>Awaiting document review</span>
                 <span style="color: #b45309; font-weight: 700;">Manage &rarr;</span>
+            </div>
+        </div>
+    </a>
+
+    <!-- Recently Updated Card -->
+    <a href="advocates.php?sort=updated" style="text-decoration: none; color: inherit; display: block;">
+        <div class="stat-box" style="border-left: 5px solid #059669; transition: transform 0.2s, box-shadow 0.2s; cursor: pointer;" onmouseover="this.style.transform='translateY(-3px)'; this.style.boxShadow='0 10px 25px rgba(5, 150, 105, 0.15)';" onmouseout="this.style.transform='none'; this.style.boxShadow='none';">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
+                <div class="stat-label" style="font-weight: 700; color: #047857;">
+                    <i class="fas fa-clock-rotate-left" style="color: #059669; margin-right: 0.4rem;"></i> Last Updates
+                </div>
+                <span class="badge" style="background: #d1fae5; color: #065f46; font-size: 0.7rem; font-weight: 800; padding: 2px 8px; border-radius: 9999px;">
+                    Recent Edits
+                </span>
+            </div>
+            <div class="stat-value" style="font-size: 2.1rem; color: #059669; font-family: var(--font-heading); font-weight: 800;">
+                <?= number_format($updatedAdvocatesCount) ?>
+            </div>
+            <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.35rem; display: flex; justify-content: space-between; align-items: center;">
+                <span>Profiles updated & active</span>
+                <span style="color: #059669; font-weight: 700;">View all &rarr;</span>
             </div>
         </div>
     </a>
@@ -418,6 +458,10 @@ try {
             background: #10b981;
             color: #ffffff;
         }
+        .adv-tab-btn.active-tab-updated {
+            background: #059669;
+            color: #ffffff;
+        }
     </style>
 
     <!-- Left: Interactive Advocate Hub -->
@@ -436,6 +480,9 @@ try {
             <div style="display: flex; gap: 0.4rem; flex-wrap: wrap; width: 100%; padding-top: 0.25rem;">
                 <button type="button" class="adv-tab-btn <?= $pendingAdvocates > 0 ? 'active-tab-pending' : '' ?>" id="tabBtn_pending" onclick="switchAdvTab('pending')">
                     <i class="fas fa-clock"></i> Pending Verification (<?= number_format($pendingAdvocates) ?>)
+                </button>
+                <button type="button" class="adv-tab-btn" id="tabBtn_updated" onclick="switchAdvTab('updated')">
+                    <i class="fas fa-clock-rotate-left"></i> Recently Updated (<?= number_format($updatedAdvocatesCount) ?>)
                 </button>
                 <button type="button" class="adv-tab-btn <?= $pendingAdvocates == 0 ? 'active-tab-active' : '' ?>" id="tabBtn_active" onclick="switchAdvTab('active')">
                     <i class="fas fa-check-circle"></i> Active Advocates (<?= number_format($activeAdvocates) ?>)
@@ -681,6 +728,91 @@ try {
                 </div>
             <?php endif; ?>
         </div>
+
+        <!-- 4. RECENTLY UPDATED ADVOCATES TAB CONTENT -->
+        <div id="tabContent_updated" style="display: none;">
+            <?php if (!empty($updatedAdvocatesList)): ?>
+                <div style="background: #ecfdf5; border-bottom: 1px solid #a7f3d0; padding: 0.65rem 1rem; font-size: 0.8rem; color: #065f46; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+                    <span><i class="fas fa-clock-rotate-left"></i> <strong>Recently Updated Advocates:</strong> Live directory records with recent profile edits or administrative updates.</span>
+                    <a href="advocates.php?sort=updated" style="color: #065f46; font-weight: 700; text-decoration: underline;">View All Updated &rarr;</a>
+                </div>
+                <div class="table-responsive">
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th>Advocate / Contact</th>
+                                <th>Enrollment & Bar Council</th>
+                                <th>State / District</th>
+                                <th>Last Updated & Changes</th>
+                                <th style="text-align: right;">Quick Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($updatedAdvocatesList as $adv): 
+                                $upTimestamp = !empty($adv['profile_updated_at']) ? $adv['profile_updated_at'] : (!empty($adv['updated_at']) ? $adv['updated_at'] : null);
+                            ?>
+                                <tr>
+                                    <td>
+                                        <div style="font-weight: 700; color: var(--primary);">
+                                            <a href="advocate_edit.php?id=<?= $adv['id'] ?>" style="color: inherit; text-decoration: none;">
+                                                <?= sanitize($adv['name'] ?: 'Advocate') ?>
+                                            </a>
+                                        </div>
+                                        <small style="color: var(--text-muted);"><i class="fas fa-phone" style="font-size: 0.7rem;"></i> <?= sanitize($adv['mobile'] ?: '—') ?></small>
+                                    </td>
+                                    <td>
+                                        <strong><?= sanitize($adv['e_no'] ?: '—') ?></strong><?= $adv['e_year'] ? '/' . sanitize($adv['e_year']) : '' ?>
+                                        <div style="margin-top: 2px;">
+                                            <?php if (!empty($adv['bc_code'])): ?>
+                                                <span class="badge" style="background: #f1f5f9; color: #475569; font-size: 0.65rem; padding: 1px 4px;">
+                                                    <?= sanitize($adv['bc_code']) ?>
+                                                </span>
+                                            <?php endif; ?>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div><?= sanitize(getDistrictName($adv['district_code'] ?? '')) ?: '—' ?></div>
+                                        <small style="color: var(--text-muted);"><?= sanitize(getStateName($adv['state_code'] ?? '')) ?></small>
+                                    </td>
+                                    <td>
+                                        <div style="font-size: 0.75rem; font-weight: 600; color: #047857;">
+                                            <i class="fas fa-clock-rotate-left" style="color: #059669; font-size: 0.7rem;"></i>
+                                            <?= !empty($upTimestamp) ? date('d M Y, h:i A', strtotime($upTimestamp)) : 'Recently' ?>
+                                        </div>
+                                        <?php if (!empty($adv['last_update_summary'])): ?>
+                                            <div style="margin-top: 2px;">
+                                                <span class="badge" style="background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; font-size: 0.65rem; padding: 1px 4px; border-radius: 4px; display: inline-flex; align-items: center; gap: 3px; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="<?= sanitize($adv['last_update_summary']) ?>">
+                                                    <i class="fas fa-pen-to-square"></i> <?= sanitize($adv['last_update_summary']) ?>
+                                                </span>
+                                            </div>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td style="text-align: right; white-space: nowrap;">
+                                        <div style="display: inline-flex; gap: 0.35rem; align-items: center;">
+                                            <a href="advocate_edit.php?id=<?= $adv['id'] ?>" class="btn btn-outline btn-sm" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;" title="Edit Advocate">
+                                                <i class="fas fa-pen"></i>
+                                            </a>
+                                            <a href="../<?= getAdvocateUrl($adv) ?>" target="_blank" class="btn btn-gold btn-sm" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;" title="Public Profile">
+                                                <i class="fas fa-arrow-up-right-from-square"></i>
+                                            </a>
+                                        </div>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+                <div style="padding: 0.85rem 1rem; text-align: center; background: #fafafa; border-top: 1px solid var(--border-color);">
+                    <a href="advocates.php?sort=updated" class="btn btn-outline btn-sm" style="font-weight: 700; color: #047857; border-color: #a7f3d0;">
+                        Open All Recently Updated Advocates (<?= number_format($updatedAdvocatesCount) ?>) &rarr;
+                    </a>
+                </div>
+            <?php else: ?>
+                <div style="text-align: center; color: var(--text-muted); padding: 3rem 1rem;">
+                    <p style="margin: 0;">No updated records found.</p>
+                </div>
+            <?php endif; ?>
+        </div>
     </div>
 
     <!-- Right: Recent Grievances / Inquiries Feed -->
@@ -753,7 +885,7 @@ try {
 
 <script>
 function switchAdvTab(tabKey) {
-    var tabs = ['pending', 'active', 'recent'];
+    var tabs = ['pending', 'active', 'recent', 'updated'];
     var viewAllLink = document.getElementById('viewAllAdvLink');
 
     tabs.forEach(function(t) {
@@ -764,12 +896,14 @@ function switchAdvTab(tabKey) {
             content.style.display = (t === tabKey) ? 'block' : 'none';
         }
         if (btn) {
-            btn.classList.remove('active-tab', 'active-tab-pending', 'active-tab-active');
+            btn.classList.remove('active-tab', 'active-tab-pending', 'active-tab-active', 'active-tab-updated');
             if (t === tabKey) {
                 if (t === 'pending') {
                     btn.classList.add('active-tab-pending');
                 } else if (t === 'active') {
                     btn.classList.add('active-tab-active');
+                } else if (t === 'updated') {
+                    btn.classList.add('active-tab-updated');
                 } else {
                     btn.classList.add('active-tab');
                 }
@@ -784,6 +918,9 @@ function switchAdvTab(tabKey) {
         } else if (tabKey === 'active') {
             viewAllLink.href = 'advocates.php?type=ACTIVE';
             viewAllLink.innerHTML = 'View All Active &rarr;';
+        } else if (tabKey === 'updated') {
+            viewAllLink.href = 'advocates.php?sort=updated';
+            viewAllLink.innerHTML = 'Manage All Recently Updated &rarr;';
         } else {
             viewAllLink.href = 'advocates.php';
             viewAllLink.innerHTML = 'Manage All in Directory &rarr;';

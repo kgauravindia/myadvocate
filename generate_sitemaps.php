@@ -58,28 +58,35 @@ log_msg("Collecting core static and portal tool pages...");
 
 $static_pages = [
     ['', '1.0', 'daily'],
-    ['index', '1.0', 'daily'],
     ['about', '0.8', 'monthly'],
     ['services', '0.8', 'weekly'],
     ['pricing', '0.7', 'monthly'],
     ['faq', '0.8', 'weekly'],
     ['contact', '0.7', 'monthly'],
+    ['mission-vision', '0.6', 'monthly'],
     ['disclaimer', '0.5', 'yearly'],
-    ['privacy', '0.5', 'yearly'],
+    ['privacy-policy', '0.5', 'yearly'],
     ['terms', '0.5', 'yearly'],
     ['refund-policy', '0.5', 'yearly'],
-    ['advocates', '0.9', 'daily'],
     ['advocate-search-result', '0.9', 'daily'],
     ['advocate-search-result-by-mobile', '0.8', 'weekly'],
+    ['advocate-search-result-by-year', '0.85', 'weekly'],
     ['public-service-commission', '0.8', 'weekly'],
     ['state-bar-council', '0.8', 'monthly'],
     ['courts', '0.8', 'weekly'],
+    ['bar-associations', '0.85', 'weekly'],
+    ['foreign-law-universities', '0.9', 'weekly'],
     ['tools', '0.8', 'monthly'],
+    ['search', '0.8', 'weekly'],
+    ['search/pin-code', '0.8', 'monthly'],
+    ['search/bank-ifsc', '0.8', 'monthly'],
+    ['search/hsn-sac', '0.8', 'monthly'],
+    ['case-status-of-bihar', '0.75', 'weekly'],
+    ['case-status-of-jharkhand', '0.75', 'weekly'],
+    ['case-status-of-uttar-pradesh', '0.75', 'weekly'],
     ['law-college-search', '0.9', 'weekly'],
-    ['college', '0.9', 'weekly'],
     ['law-college', '0.9', 'weekly'],
     ['acts', '0.9', 'weekly'],
-    ['bare-acts', '0.9', 'weekly'],
     ['aibe', '0.8', 'weekly'],
     ['calendars', '0.8', 'monthly'],
     ['notice', '0.8', 'daily'],
@@ -164,16 +171,42 @@ create_sitemap_file('sitemap-districts.xml', $district_urls);
 // -------------------------------------------------------------
 log_msg("Querying Bare Acts & Central Legislation...");
 $acts_urls = [];
+
+// 3a. New Criminal Codes (BNS, BNSS, BSA)
+$criminalCodes = [
+    ['loc' => $baseUrl . 'acts/bns', 'priority' => '0.95', 'changefreq' => 'weekly'],
+    ['loc' => $baseUrl . 'acts/bnss', 'priority' => '0.95', 'changefreq' => 'weekly'],
+    ['loc' => $baseUrl . 'acts/bsa', 'priority' => '0.95', 'changefreq' => 'weekly'],
+];
+foreach ($criminalCodes as $cc) {
+    $acts_urls[] = [
+        'loc' => $cc['loc'],
+        'lastmod' => $today,
+        'changefreq' => $cc['changefreq'],
+        'priority' => $cc['priority']
+    ];
+}
+
 try {
     $act_stmt = $db->query("SELECT id, name, year, english, hindi, updated_at, created_at FROM acts WHERE status = 'ACTIVE' ORDER BY id ASC");
     while ($ar = $act_stmt->fetch(PDO::FETCH_ASSOC)) {
-        $loc = $baseUrl . "acts?q=" . urlencode($ar['name']);
         $dt = !empty($ar['updated_at']) ? $ar['updated_at'] : (!empty($ar['created_at']) ? $ar['created_at'] : '2026-08-01');
+        $lastmod = date('Y-m-d', strtotime($dt));
+        
+        // Direct Reader URL (e.g. acts/1, acts/2)
         $acts_urls[] = [
-            'loc' => $loc,
-            'lastmod' => date('Y-m-d', strtotime($dt)),
+            'loc' => $baseUrl . "acts/" . $ar['id'],
+            'lastmod' => $lastmod,
             'changefreq' => 'monthly',
-            'priority' => '0.8'
+            'priority' => '0.85'
+        ];
+
+        // Search Query URL (e.g. acts?q=Constitution)
+        $acts_urls[] = [
+            'loc' => $baseUrl . "acts?q=" . urlencode($ar['name']),
+            'lastmod' => $lastmod,
+            'changefreq' => 'monthly',
+            'priority' => '0.75'
         ];
     }
 } catch (Exception $e) {}
@@ -262,30 +295,58 @@ foreach ($adv_chunks as $i => $chunk) {
 // -------------------------------------------------------------
 // 6. Law Colleges Sitemaps
 // -------------------------------------------------------------
-log_msg("Querying law colleges...");
+log_msg("Querying BCI approved law colleges and legal institutions...");
 $colleges = [];
 
-$col_stmt = $db->query("SELECT id, name, state, year, updated_at, created_at FROM college WHERE (status != 'BLOCK' OR status IS NULL) ORDER BY id ASC");
-while ($row = $col_stmt->fetch(PDO::FETCH_ASSOC)) {
-    $id = $row['id'];
-    $name = trim((string)($row['name'] ?? ''));
-    $state = trim((string)($row['state'] ?? ''));
-    $year = trim((string)($row['year'] ?? ''));
-    
-    $slug = 'law-college-' . preg_replace('/[^a-zA-Z0-9]+/', '-', strtolower(trim($name . ' ' . $state . ' ' . $year)));
-    $encoded = base64_encode('id=' . $id);
-    $loc = $baseUrl . "college?link=" . urlencode(trim($slug, '-')) . "&link=" . urlencode($encoded);
+// 6a. Official BCI Approved Law Colleges (from law_college table)
+try {
+    $law_col_stmt = $db->query("SELECT id, name, state, e_year, updated_at, created_at FROM law_college WHERE (status != 'BLOCK' OR status IS NULL) ORDER BY id ASC");
+    while ($row = $law_col_stmt->fetch(PDO::FETCH_ASSOC)) {
+        $id = $row['id'];
+        $name = trim((string)($row['name'] ?? ''));
+        $state = trim((string)($row['state'] ?? ''));
+        $year = trim((string)($row['e_year'] ?? ''));
+        
+        $slug = 'law-college-' . preg_replace('/[^a-zA-Z0-9]+/', '-', strtolower(trim($name . ' ' . $state . ' ' . $year)));
+        $encoded = base64_encode('id=' . $id);
+        $loc = $baseUrl . "law-college?link=" . urlencode(trim($slug, '-')) . "&link=" . urlencode($encoded);
 
-    $dt = !empty($row['updated_at']) ? $row['updated_at'] : (!empty($row['created_at']) ? $row['created_at'] : '2026-08-01');
-    $lastmod = date('Y-m-d', strtotime($dt));
+        $dt = !empty($row['updated_at']) ? $row['updated_at'] : (!empty($row['created_at']) ? $row['created_at'] : '2026-08-01');
+        $lastmod = date('Y-m-d', strtotime($dt));
 
-    $colleges[] = [
-        'loc' => $loc,
-        'lastmod' => $lastmod,
-        'changefreq' => 'monthly',
-        'priority' => '0.7'
-    ];
-}
+        $colleges[] = [
+            'loc' => $loc,
+            'lastmod' => $lastmod,
+            'changefreq' => 'monthly',
+            'priority' => '0.85'
+        ];
+    }
+} catch (Exception $e) {}
+
+// 6b. General Colleges Directory (from college table)
+try {
+    $col_stmt = $db->query("SELECT id, name, state, year, updated_at, created_at FROM college WHERE (status != 'BLOCK' OR status IS NULL) ORDER BY id ASC");
+    while ($row = $col_stmt->fetch(PDO::FETCH_ASSOC)) {
+        $id = $row['id'];
+        $name = trim((string)($row['name'] ?? ''));
+        $state = trim((string)($row['state'] ?? ''));
+        $year = trim((string)($row['year'] ?? ''));
+        
+        $slug = 'law-college-' . preg_replace('/[^a-zA-Z0-9]+/', '-', strtolower(trim($name . ' ' . $state . ' ' . $year)));
+        $encoded = base64_encode('id=' . $id);
+        $loc = $baseUrl . "college?link=" . urlencode(trim($slug, '-')) . "&link=" . urlencode($encoded);
+
+        $dt = !empty($row['updated_at']) ? $row['updated_at'] : (!empty($row['created_at']) ? $row['created_at'] : '2026-08-01');
+        $lastmod = date('Y-m-d', strtotime($dt));
+
+        $colleges[] = [
+            'loc' => $loc,
+            'lastmod' => $lastmod,
+            'changefreq' => 'monthly',
+            'priority' => '0.65'
+        ];
+    }
+} catch (Exception $e) {}
 create_sitemap_file('sitemap-colleges.xml', $colleges);
 
 // -------------------------------------------------------------
