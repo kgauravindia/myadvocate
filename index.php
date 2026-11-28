@@ -151,7 +151,7 @@ require_once INCLUDES_PATH . '/header.php';
     </div>
 </section>
 
-<!-- Quick Action Grid (9 Pillars) -->
+<!-- Quick Action Grid (7 Pillars) -->
 <section class="quick-actions-bar">
     <div class="container">
         <div class="quick-actions-grid">
@@ -164,16 +164,6 @@ require_once INCLUDES_PATH . '/header.php';
                 <div class="action-icon icon-gold"><i class="fas fa-book-open"></i></div>
                 <div class="action-title">Bare Acts</div>
                 <div class="action-subtitle">BNS, BNSS, BSA</div>
-            </a>
-            <a href="courts" class="quick-action-card">
-                <div class="action-icon icon-black"><i class="fas fa-landmark"></i></div>
-                <div class="action-title">Indian Courts</div>
-                <div class="action-subtitle">SC, 25 HCs &amp; District</div>
-            </a>
-            <a href="bar-associations" class="quick-action-card">
-                <div class="action-icon icon-gold"><i class="fas fa-users-rectangle"></i></div>
-                <div class="action-title">Bar Assocs</div>
-                <div class="action-subtitle">340+ Associations</div>
             </a>
             <a href="aibe" class="quick-action-card">
                 <div class="action-icon icon-red"><i class="fas fa-certificate"></i></div>
