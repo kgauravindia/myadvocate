@@ -146,17 +146,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// Fetch Global Counts for Quick Filter Pills
-$allCount = 0;
-$pendingCount = 0;
-$activeCount = 0;
-$updatedCount = 0;
-try {
-    $allCount = (int)$db->query("SELECT COUNT(*) FROM advocate")->fetchColumn();
-    $pendingCount = (int)$db->query("SELECT COUNT(*) FROM advocate WHERE type = 'PENDING'")->fetchColumn();
-    $activeCount = (int)$db->query("SELECT COUNT(*) FROM advocate WHERE type = 'ACTIVE' OR type = 'VERIFIED'")->fetchColumn();
-    $updatedCount = (int)$db->query("SELECT COUNT(*) FROM advocate WHERE updated_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)")->fetchColumn();
-} catch (Exception $e) {}
+// Fetch Global Counts for Quick Filter Pills (Cached in session for blazing-fast loads)
+$now = time();
+$advCountsTime = $_SESSION['admin_adv_counts_time'] ?? 0;
+if ($now - $advCountsTime > 60 || !isset($_SESSION['admin_adv_counts']) || isset($_GET['refresh_counts'])) {
+    try {
+        $advRow = $db->query("
+            SELECT 
+                COUNT(*) as total,
+                SUM(CASE WHEN type = 'PENDING' THEN 1 ELSE 0 END) as pending,
+                SUM(CASE WHEN type = 'ACTIVE' OR type = 'VERIFIED' OR status = 'ACTIVE' THEN 1 ELSE 0 END) as active,
+                SUM(CASE WHEN updated_at >= DATE_SUB(NOW(), INTERVAL 30 DAY) THEN 1 ELSE 0 END) as updated
+            FROM advocate
+        ")->fetch(PDO::FETCH_ASSOC);
+
+        $_SESSION['admin_adv_counts'] = [
+            'all' => (int)($advRow['total'] ?? 0),
+            'pending' => (int)($advRow['pending'] ?? 0),
+            'active' => (int)($advRow['active'] ?? 0),
+            'updated' => (int)($advRow['updated'] ?? 0)
+        ];
+        $_SESSION['admin_adv_counts_time'] = $now;
+    } catch (Exception $e) {}
+}
+
+$allCount = $_SESSION['admin_adv_counts']['all'] ?? 0;
+$pendingCount = $_SESSION['admin_adv_counts']['pending'] ?? 0;
+$activeCount = $_SESSION['admin_adv_counts']['active'] ?? 0;
+$updatedCount = $_SESSION['admin_adv_counts']['updated'] ?? 0;
 
 $search = sanitize($_GET['q'] ?? '');
 $state = sanitize($_GET['state'] ?? '');
