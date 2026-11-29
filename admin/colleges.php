@@ -91,16 +91,26 @@ if ($filterState) {
 
 $whereSql = implode(" AND ", $where);
 
-// Count
-$countStmt = $db->prepare("SELECT COUNT(*) FROM college WHERE $whereSql");
-$countStmt->execute($params);
-$totalColleges = (int)$countStmt->fetchColumn();
-$totalPages = ceil($totalColleges / $perPage);
+// Count matching colleges
+if (empty($q) && empty($filterState)) {
+    $totalColleges = (int)($db->query("SELECT COUNT(*) FROM college")->fetchColumn());
+} else {
+    $countStmt = $db->prepare("SELECT COUNT(*) FROM college WHERE $whereSql");
+    $countStmt->execute($params);
+    $totalColleges = (int)$countStmt->fetchColumn();
+}
+$totalPages = max(1, (int)ceil($totalColleges / $perPage));
 
-// List
-$listStmt = $db->prepare("SELECT * FROM college WHERE $whereSql ORDER BY id DESC LIMIT $perPage OFFSET $offset");
-$listStmt->execute($params);
-$colleges = $listStmt->fetchAll();
+// Fast 2-phase list query
+$idStmt = $db->prepare("SELECT id FROM college WHERE $whereSql ORDER BY id DESC LIMIT $perPage OFFSET $offset");
+$idStmt->execute($params);
+$cIds = $idStmt->fetchAll(PDO::FETCH_COLUMN);
+
+$colleges = [];
+if (!empty($cIds)) {
+    $in = implode(',', array_map('intval', $cIds));
+    $colleges = $db->query("SELECT * FROM college WHERE id IN ($in) ORDER BY FIELD(id, $in)")->fetchAll();
+}
 
 // Fetch universities for select dropdown
 $universities = [];

@@ -11,16 +11,25 @@ $currentAdminPage = basename($_SERVER['PHP_SELF'], '.php');
 $adminName = $_SESSION['admin_name'] ?? 'Administrator';
 $adminRole = $_SESSION['admin_role'] ?? 'ADMIN';
 
-// Quick counter for pending grievances & verifications
-$pendingContactsCount = 0;
-$pendingChangeRequestsCount = 0;
-$pendingAdvocatesCount = 0;
-try {
-    $db = getDB();
-    $pendingContactsCount = (int)$db->query("SELECT COUNT(*) FROM contact WHERE status = 'PENDING' OR status = 'NEW' OR status IS NULL OR status = ''")->fetchColumn();
-    $pendingChangeRequestsCount = (int)$db->query("SELECT COUNT(*) FROM advocate_change_requests WHERE status = 'PENDING'")->fetchColumn();
-    $pendingAdvocatesCount = (int)$db->query("SELECT COUNT(*) FROM advocate WHERE type = 'PENDING'")->fetchColumn();
-} catch (Exception $e) {}
+// Quick counter for pending grievances & verifications (Cached for 60s in session for blazing speed)
+$now = time();
+$cacheTime = $_SESSION['admin_nav_counts_time'] ?? 0;
+if ($now - $cacheTime > 60 || !isset($_SESSION['admin_nav_counts']) || isset($_GET['refresh_counts'])) {
+    try {
+        $db = getDB();
+        $_SESSION['admin_nav_counts'] = [
+            'contacts' => (int)$db->query("SELECT COUNT(*) FROM contact WHERE status = 'PENDING' OR status = 'NEW' OR status IS NULL OR status = ''")->fetchColumn(),
+            'change_requests' => (int)$db->query("SELECT COUNT(*) FROM advocate_change_requests WHERE status = 'PENDING'")->fetchColumn(),
+            'advocates' => (int)$db->query("SELECT COUNT(*) FROM advocate WHERE type = 'PENDING'")->fetchColumn()
+        ];
+        $_SESSION['admin_nav_counts_time'] = $now;
+    } catch (Exception $e) {
+        $_SESSION['admin_nav_counts'] = ['contacts' => 0, 'change_requests' => 0, 'advocates' => 0];
+    }
+}
+$pendingContactsCount = $_SESSION['admin_nav_counts']['contacts'] ?? 0;
+$pendingChangeRequestsCount = $_SESSION['admin_nav_counts']['change_requests'] ?? 0;
+$pendingAdvocatesCount = $_SESSION['admin_nav_counts']['advocates'] ?? 0;
 ?>
 <!DOCTYPE html>
 <html lang="en">

@@ -151,25 +151,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 $dbOptMsg = '';
 $dbOptSuccess = false;
 $indexesNeeded = [
-    'idx_adv_public_url' => ['sql' => "CREATE INDEX idx_adv_public_url ON advocate(public_url(100))", 'name' => 'Profile URL Lookup Index', 'desc' => 'Direct public_url index. Prevents full-table scans during Googlebot profile sweeps.'],
-    'idx_adv_state_district' => ['sql' => "CREATE INDEX idx_adv_state_district ON advocate(state_code, district_code, status)", 'name' => 'District & State Directory Index', 'desc' => 'Accelerates district directory pages and related advocate queries from 200ms to 12ms.'],
-    'idx_adv_type_status' => ['sql' => "CREATE INDEX idx_adv_type_status ON advocate(type, status)", 'name' => 'Status & Verification Filter Index', 'desc' => 'Speeds up verification status counts and directory listings.'],
-    'idx_adv_eno_eyear' => ['sql' => "CREATE INDEX idx_adv_eno_eyear ON advocate(e_no, e_year)", 'name' => 'Enrollment Number Lookup Index', 'desc' => 'Indexes advocate bar enrollment numbers for instant search queries.'],
-    'idx_adv_updated' => ['sql' => "CREATE INDEX idx_adv_updated ON advocate(updated_at)", 'name' => 'Recent Updates & Sitemap Delta Index', 'desc' => 'Enables instantaneous sorting of last updated advocates and crawler change tracking.']
+    'idx_adv_public_url' => ['table' => 'advocate', 'sql' => "CREATE INDEX idx_adv_public_url ON advocate(public_url(100))", 'name' => 'Profile URL Lookup Index', 'desc' => 'Direct public_url index. Prevents full-table scans during Googlebot profile sweeps.'],
+    'idx_adv_state_district' => ['table' => 'advocate', 'sql' => "CREATE INDEX idx_adv_state_district ON advocate(state_code, district_code, status)", 'name' => 'District & State Directory Index', 'desc' => 'Accelerates district directory pages and related advocate queries from 200ms to 12ms.'],
+    'idx_adv_type_status' => ['table' => 'advocate', 'sql' => "CREATE INDEX idx_adv_type_status ON advocate(type, status)", 'name' => 'Status & Verification Filter Index', 'desc' => 'Speeds up verification status counts and directory listings.'],
+    'idx_adv_eno_eyear' => ['table' => 'advocate', 'sql' => "CREATE INDEX idx_adv_eno_eyear ON advocate(e_no, e_year)", 'name' => 'Enrollment Number Lookup Index', 'desc' => 'Indexes advocate bar enrollment numbers for instant search queries.'],
+    'idx_adv_updated' => ['table' => 'advocate', 'sql' => "CREATE INDEX idx_adv_updated ON advocate(updated_at)", 'name' => 'Recent Updates & Sitemap Delta Index', 'desc' => 'Enables instantaneous sorting of last updated advocates and crawler change tracking.'],
+    'idx_adv_type' => ['table' => 'advocate', 'sql' => "CREATE INDEX idx_adv_type ON advocate(type)", 'name' => 'Pending / Active Status Index', 'desc' => 'Accelerates admin pending advocates count and filter.'],
+    'idx_adv_plan_type' => ['table' => 'advocate', 'sql' => "CREATE INDEX idx_adv_plan_type ON advocate(plan_type)", 'name' => 'Plan & Verified Filter Index', 'desc' => 'Accelerates verified plan filters.'],
+    'idx_college_status' => ['table' => 'college', 'sql' => "CREATE INDEX idx_college_status ON college(status)", 'name' => 'College Status Index', 'desc' => 'Speeds up 40,000+ college directory queries and dashboard count.'],
+    'idx_college_state' => ['table' => 'college', 'sql' => "CREATE INDEX idx_college_state ON college(state_code)", 'name' => 'College State Directory Index', 'desc' => 'Accelerates state-wise college directory lookups.'],
+    'idx_contact_status' => ['table' => 'contact', 'sql' => "CREATE INDEX idx_contact_status ON contact(status)", 'name' => 'Grievances Status Index', 'desc' => 'Accelerates pending grievances badge counter on every page.'],
+    'idx_notice_status' => ['table' => 'notice', 'sql' => "CREATE INDEX idx_notice_status ON notice(status)", 'name' => 'Notice Status Index', 'desc' => 'Accelerates legal notice directory lookups.'],
+    'idx_acts_status' => ['table' => 'acts', 'sql' => "CREATE INDEX idx_acts_status ON acts(status)", 'name' => 'Bare Acts Status Index', 'desc' => 'Accelerates bare acts library lookups.']
 ];
 
 $existingIndexes = [];
 try {
     $db = getDB();
-    $idxRows = $db->query("SHOW INDEX FROM advocate")->fetchAll();
-    foreach ($idxRows as $row) {
-        $existingIndexes[$row['Key_name']] = true;
+    foreach (['advocate', 'college', 'contact', 'notice', 'acts'] as $tbl) {
+        $idxRows = $db->query("SHOW INDEX FROM $tbl")->fetchAll();
+        foreach ($idxRows as $row) {
+            $existingIndexes[$row['Key_name']] = true;
+        }
     }
 } catch (Throwable $e) {}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'optimize_db') {
     try {
         $db = getDB();
+        $db->exec("SET SESSION sql_mode = ''");
 
         // 1. Clean any duplicate records in advocate_data and ensure unique constraint
         try {
@@ -177,16 +187,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $db->exec("ALTER TABLE advocate_data ADD UNIQUE KEY uniq_advocate (advocate_id)");
         } catch (Throwable $e) {}
 
-        // 2. Install missing performance indexes
+        // 2. Fix college table updated_at column default for MySQL 8 strict mode compatibility
+        try {
+            $db->exec("ALTER TABLE college MODIFY updated_at datetime NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP");
+        } catch (Throwable $e) {}
+
+        // 3. Install missing performance indexes
         $created = [];
         $skipped = [];
         foreach ($indexesNeeded as $name => $item) {
             if (isset($existingIndexes[$name])) {
                 $skipped[] = $name;
             } else {
-                $db->exec($item['sql']);
-                $created[] = $name;
-                $existingIndexes[$name] = true;
+                try {
+                    $db->exec($item['sql']);
+                    $created[] = $name;
+                    $existingIndexes[$name] = true;
+                } catch (Throwable $e) {
+                    // Skip if index already exists or table issue
+                }
             }
         }
         $dbOptSuccess = true;

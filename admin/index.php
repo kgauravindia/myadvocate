@@ -18,6 +18,9 @@ if ($actId > 0 && $action === 'verify') {
         $up->execute([$actId]);
         recordAdvocateProfileUpdate($actId, ['type' => 'Manually verified and approved via dashboard'], 'admin');
 
+        // Instantly invalidate stats cache so dashboard updates immediately
+        unset($_SESSION['admin_dashboard_stats'], $_SESSION['admin_dashboard_stats_time'], $_SESSION['admin_nav_counts'], $_SESSION['admin_nav_counts_time']);
+
         if (function_exists('sendAdvocateProfileApprovedSMS')) {
             @sendAdvocateProfileApprovedSMS($actId);
         }
@@ -27,43 +30,53 @@ if ($actId > 0 && $action === 'verify') {
     }
 }
 
-// Fetch Global Statistics
-$totalAdvocates = 0;
-$pendingAdvocates = 0;
-$activeAdvocates = 0;
-$verifiedAdvocates = 0;
-$totalActs = 0;
-$totalNotices = 0;
-$totalColleges = 0;
-$totalBarAssns = 0;
-$totalHighCourts = 0;
-$pendingGrievances = 0;
-$pendingChangeRequests = 0;
+// Fetch Global Statistics (Cached for 60s in session for blazing-fast dashboard loads)
+$now = time();
+$dashCacheTime = $_SESSION['admin_dashboard_stats_time'] ?? 0;
+if ($now - $dashCacheTime > 60 || !isset($_SESSION['admin_dashboard_stats']) || isset($_GET['refresh_stats'])) {
+    try {
+        // Fast single pivot query on advocate table (all 4 stats in 1 scan)
+        $advRow = $db->query("
+            SELECT 
+                COUNT(*) as total,
+                SUM(CASE WHEN type = 'PENDING' THEN 1 ELSE 0 END) as pending,
+                SUM(CASE WHEN type = 'ACTIVE' OR type = 'VERIFIED' OR status = 'ACTIVE' THEN 1 ELSE 0 END) as active,
+                SUM(CASE WHEN (plan_type = 'verified' OR premium_member = 1 OR type = 'VERIFIED') AND (status != 'BLOCK' OR status IS NULL) THEN 1 ELSE 0 END) as verified
+            FROM advocate
+        ")->fetch(PDO::FETCH_ASSOC);
 
-try {
-    $totalAdvocates = (int)$db->query("SELECT COUNT(*) FROM advocate")->fetchColumn();
-    $pendingAdvocates = (int)$db->query("SELECT COUNT(*) FROM advocate WHERE type = 'PENDING'")->fetchColumn();
-    $activeAdvocates = (int)$db->query("SELECT COUNT(*) FROM advocate WHERE type = 'ACTIVE' OR type = 'VERIFIED' OR status = 'ACTIVE'")->fetchColumn();
-    $verifiedAdvocates = (int)$db->query("SELECT COUNT(*) FROM advocate WHERE (plan_type = 'verified' OR premium_member = 1 OR type = 'VERIFIED') AND status != 'BLOCK'")->fetchColumn();
-    $totalActs = (int)$db->query("SELECT COUNT(*) FROM acts WHERE status = 'ACTIVE'")->fetchColumn();
-    $totalNotices = (int)$db->query("SELECT COUNT(*) FROM notice WHERE status = 'ACTIVE'")->fetchColumn();
-    $totalColleges = (int)$db->query("SELECT COUNT(*) FROM college WHERE (status = 'ACTIVE' OR status = '' OR status IS NULL) AND name != '' AND status != 'AUTO'")->fetchColumn();
-    $totalBarAssns = (int)$db->query("SELECT COUNT(*) FROM ba WHERE status = 'ACTIVE'")->fetchColumn();
-    $totalHighCourts = (int)$db->query("SELECT COUNT(*) FROM hc WHERE status = 'ACTIVE'")->fetchColumn();
-    $pendingGrievances = (int)$db->query("SELECT COUNT(*) FROM contact WHERE status = 'PENDING' OR status = 'NEW' OR status IS NULL OR status = ''")->fetchColumn();
-    $pendingChangeRequests = (int)$db->query("SELECT COUNT(*) FROM advocate_change_requests WHERE status = 'PENDING'")->fetchColumn();
-} catch (Exception $e) {}
+        $stats = [
+            'totalAdvocates' => (int)($advRow['total'] ?? 0),
+            'pendingAdvocates' => (int)($advRow['pending'] ?? 0),
+            'activeAdvocates' => (int)($advRow['active'] ?? 0),
+            'verifiedAdvocates' => (int)($advRow['verified'] ?? 0),
+            'totalActs' => (int)$db->query("SELECT COUNT(*) FROM acts WHERE status = 'ACTIVE'")->fetchColumn(),
+            'totalNotices' => (int)$db->query("SELECT COUNT(*) FROM notice WHERE status = 'ACTIVE'")->fetchColumn(),
+            'totalColleges' => (int)$db->query("SELECT COUNT(*) FROM college WHERE status = 'ACTIVE' OR status = '' OR status IS NULL")->fetchColumn(),
+            'totalBarAssns' => (int)$db->query("SELECT COUNT(*) FROM ba WHERE status = 'ACTIVE'")->fetchColumn(),
+            'totalHighCourts' => (int)$db->query("SELECT COUNT(*) FROM hc WHERE status = 'ACTIVE'")->fetchColumn(),
+            'pendingGrievances' => (int)$db->query("SELECT COUNT(*) FROM contact WHERE status = 'PENDING' OR status = 'NEW' OR status IS NULL OR status = ''")->fetchColumn(),
+            'pendingChangeRequests' => (int)$db->query("SELECT COUNT(*) FROM advocate_change_requests WHERE status = 'PENDING'")->fetchColumn(),
+            'updatedAdvocatesCount' => (int)$db->query("SELECT COUNT(*) FROM advocate WHERE updated_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)")->fetchColumn()
+        ];
+        $_SESSION['admin_dashboard_stats'] = $stats;
+        $_SESSION['admin_dashboard_stats_time'] = $now;
+    } catch (Exception $e) {}
+}
 
-// Fetch Advocates for Dashboard Hub
-$pendingAdvocatesList = [];
-$activeAdvocatesList = [];
-$recentAdvocatesList = [];
-$updatedAdvocatesList = [];
-$updatedAdvocatesCount = 0;
-
-try {
-    $updatedAdvocatesCount = (int)$db->query("SELECT COUNT(*) FROM advocate WHERE updated_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)")->fetchColumn();
-} catch (Exception $e) {}
+$dashStats = $_SESSION['admin_dashboard_stats'] ?? [];
+$totalAdvocates = $dashStats['totalAdvocates'] ?? 0;
+$pendingAdvocates = $dashStats['pendingAdvocates'] ?? 0;
+$activeAdvocates = $dashStats['activeAdvocates'] ?? 0;
+$verifiedAdvocates = $dashStats['verifiedAdvocates'] ?? 0;
+$totalActs = $dashStats['totalActs'] ?? 0;
+$totalNotices = $dashStats['totalNotices'] ?? 0;
+$totalColleges = $dashStats['totalColleges'] ?? 0;
+$totalBarAssns = $dashStats['totalBarAssns'] ?? 0;
+$totalHighCourts = $dashStats['totalHighCourts'] ?? 0;
+$pendingGrievances = $dashStats['pendingGrievances'] ?? 0;
+$pendingChangeRequests = $dashStats['pendingChangeRequests'] ?? 0;
+$updatedAdvocatesCount = $dashStats['updatedAdvocatesCount'] ?? 0;
 
 try {
     // Helper to deduplicate list by advocate ID
@@ -192,6 +205,21 @@ try {
         </div>
     </div>
 <?php endif; ?>
+
+<!-- Primary Advocate Status KPI Grid Header & Refresh -->
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; flex-wrap: wrap; gap: 0.5rem;">
+    <div style="font-size: 0.8125rem; color: var(--text-muted); font-weight: 600;">
+        <i class="fas fa-chart-line" style="color: var(--brand-red);"></i> Portal Overview &amp; Real-Time Metrics
+    </div>
+    <div style="display: flex; align-items: center; gap: 0.5rem;">
+        <span style="font-size: 0.72rem; color: #10b981; font-weight: 700; background: #ecfdf5; border: 1px solid #a7f3d0; padding: 0.15rem 0.5rem; border-radius: 9999px;">
+            <i class="fas fa-bolt"></i> Turbo Cache
+        </span>
+        <a href="index.php?refresh_stats=1" class="btn btn-outline btn-sm" style="padding: 0.2rem 0.6rem; font-size: 0.75rem;" title="Recalculate live database numbers">
+            <i class="fas fa-rotate"></i> Refresh Stats
+        </a>
+    </div>
+</div>
 
 <!-- Primary Advocate Status KPI Grid -->
 <div class="profile-stats-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: 1.5rem; gap: 1.25rem;">

@@ -42,6 +42,8 @@ if ($actId > 0 && ($action === 'verify' || $action === 'block' || $action === 'r
             }
             $msg = "Advocate #{$actId} set to pending verification. (DLT SMS: Not ACTIVE sent)";
         }
+        // Invalidate cached stats so counters refresh immediately
+        unset($_SESSION['admin_dashboard_stats'], $_SESSION['admin_dashboard_stats_time'], $_SESSION['admin_nav_counts'], $_SESSION['admin_nav_counts_time']);
     } catch (Exception $e) {
         $err = "Action failed: " . $e->getMessage();
     }
@@ -134,6 +136,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     } else {
                         $msg = "Bulk action completed for {$processedCount} advocate(s) successfully.";
                     }
+                    // Invalidate cached stats after bulk updates
+                    unset($_SESSION['admin_dashboard_stats'], $_SESSION['admin_dashboard_stats_time'], $_SESSION['admin_nav_counts'], $_SESSION['admin_nav_counts_time']);
                 }
             }
         } catch (Exception $e) {
