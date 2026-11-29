@@ -283,32 +283,55 @@ try {
     $pageIds = [];
 }
 
-// Phase 2: Fetch detailed advocate row data for ONLY the current page's IDs (Guaranteed Unique 1:1 Joins)
+// Phase 2: Fetch detailed advocate row data for ONLY the current page's IDs (Fast & 100% MariaDB/MySQL Compatible)
 $advocates = [];
 if (!empty($pageIds)) {
     $inClause = implode(',', array_map('intval', $pageIds));
-    $dataSql = "SELECT a.*, bc.url_1 AS bc_verify_url, bc.name AS bc_name, bc.code AS bc_code,
-                       ad.last_update_summary, ad.last_update_fields, ad.last_updated_at AS profile_updated_at, ad.update_history
-                FROM advocate a 
-                LEFT JOIN bc ON bc.id = (
-                    SELECT b.id FROM bc b 
-                    WHERE b.id = a.bc_id OR (b.state_code = a.state_code AND a.state_code != '' AND a.state_code IS NOT NULL) 
-                    LIMIT 1
-                )
-                LEFT JOIN advocate_data ad ON ad.id = (
-                    SELECT MAX(d.id) FROM advocate_data d WHERE d.advocate_id = a.id
-                )
-                WHERE a.id IN ($inClause)
-                ORDER BY FIELD(a.id, $inClause)";
     try {
-        $rawAdvocates = $db->query($dataSql)->fetchAll(PDO::FETCH_ASSOC);
-        // Explicitly deduplicate by advocate ID in PHP to guarantee no row appears twice
-        $deduped = [];
-        foreach ($rawAdvocates as $row) {
-            $aid = (int)$row['id'];
-            if (!isset($deduped[$aid])) {
-                $deduped[$aid] = $row;
+        $rawAdvocates = $db->query("SELECT a.* FROM advocate a WHERE a.id IN ($inClause) ORDER BY FIELD(a.id, $inClause)")->fetchAll(PDO::FETCH_ASSOC);
+
+        // Fetch bar council metadata for lookup
+        static $bcMap = null;
+        if ($bcMap === null) {
+            $bcMap = [];
+            try {
+                $bcRows = $db->query("SELECT id, name, code, state_code, url_1 FROM bc")->fetchAll(PDO::FETCH_ASSOC);
+                foreach ($bcRows as $bcr) {
+                    $bcMap['id_' . $bcr['id']] = $bcr;
+                    if (!empty($bcr['state_code']) && !isset($bcMap['st_' . $bcr['state_code']])) {
+                        $bcMap['st_' . $bcr['state_code']] = $bcr;
+                    }
+                }
+            } catch (Exception $bce) {}
+        }
+
+        // Fetch latest advocate_data metadata for these page IDs
+        $adMap = [];
+        try {
+            $adStmt = $db->query("SELECT advocate_id, last_update_summary, last_update_fields, last_updated_at AS profile_updated_at, update_history FROM advocate_data WHERE advocate_id IN ($inClause)");
+            while ($adRow = $adStmt->fetch(PDO::FETCH_ASSOC)) {
+                $adMap[(int)$adRow['advocate_id']] = $adRow;
             }
+        } catch (Exception $ade) {}
+
+        // Combine into unified, guaranteed unique advocate list
+        $deduped = [];
+        foreach ($rawAdvocates as $adv) {
+            $aid = (int)$adv['id'];
+            if (isset($deduped[$aid])) continue;
+
+            $bcInfo = $bcMap['id_' . ($adv['bc_id'] ?? 0)] ?? ($bcMap['st_' . ($adv['state_code'] ?? '')] ?? null);
+            $adv['bc_verify_url'] = $bcInfo['url_1'] ?? null;
+            $adv['bc_name'] = $bcInfo['name'] ?? null;
+            $adv['bc_code'] = $bcInfo['code'] ?? null;
+
+            $adInfo = $adMap[$aid] ?? null;
+            $adv['last_update_summary'] = $adInfo['last_update_summary'] ?? null;
+            $adv['last_update_fields'] = $adInfo['last_update_fields'] ?? null;
+            $adv['profile_updated_at'] = $adInfo['profile_updated_at'] ?? null;
+            $adv['update_history'] = $adInfo['update_history'] ?? null;
+
+            $deduped[$aid] = $adv;
         }
         $advocates = array_values($deduped);
     } catch (Exception $e) {
@@ -356,73 +379,94 @@ $endItem = min($offset + $perPage, $totalCount);
     </a>
 </div>
 
-<!-- Search / Filter Bar -->
-<div class="stat-box" style="margin-bottom: 1.5rem; padding: 1.25rem;">
-    <form action="advocates.php" method="GET" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)) auto; gap: 0.75rem; align-items: flex-end;">
-        <div style="grid-column: span 2; min-width: 220px;">
-            <label class="filter-label">Search Query</label>
-            <input type="text" name="q" value="<?= sanitize($search) ?>" placeholder="Name, Mobile, Enrollment..." class="filter-input">
+<!-- Search / Filter Bar (Streamlined 2-Line Design) -->
+<div class="stat-box" style="margin-bottom: 1rem; padding: 0.85rem 1rem; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.03);">
+    <form action="advocates.php" method="GET" style="display: flex; flex-direction: column; gap: 0.6rem; margin: 0;">
+        
+        <!-- Line 1: Primary Search, State Bar Council, Status, and Action Buttons -->
+        <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+            <div style="flex: 2; min-width: 220px; position: relative;">
+                <i class="fas fa-search" style="position: absolute; left: 0.75rem; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 0.85rem; pointer-events: none;"></i>
+                <input type="text" name="q" value="<?= sanitize($search) ?>" placeholder="Search Name, Mobile, Email, Enrollment No..." class="filter-input" style="padding-left: 2.1rem; height: 38px; font-size: 0.85rem; width: 100%; box-sizing: border-box;">
+            </div>
+
+            <div style="flex: 1; min-width: 140px;">
+                <select name="state" class="filter-select" style="height: 38px; font-size: 0.85rem; width: 100%;">
+                    <option value="">All State Bar Councils</option>
+                    <?php foreach ($states as $sCode => $sName): ?>
+                        <option value="<?= sanitize($sCode) ?>" <?= $state === $sCode ? 'selected' : '' ?>><?= sanitize($sName) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+
+            <div style="flex: 1; min-width: 130px;">
+                <select name="type" class="filter-select" style="height: 38px; font-size: 0.85rem; width: 100%;">
+                    <option value="">All Statuses</option>
+                    <option value="PENDING" <?= $type === 'PENDING' ? 'selected' : '' ?>>Pending Verification</option>
+                    <option value="ACTIVE" <?= $type === 'ACTIVE' ? 'selected' : '' ?>>Active / Approved</option>
+                    <option value="VERIFIED" <?= $type === 'VERIFIED' ? 'selected' : '' ?>>Verified</option>
+                    <option value="BLOCK" <?= $type === 'BLOCK' ? 'selected' : '' ?>>Blocked</option>
+                </select>
+            </div>
+
+            <div style="display: flex; gap: 0.35rem; align-items: center;">
+                <button type="submit" class="btn btn-primary btn-sm" style="height: 38px; padding: 0 1rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap;">
+                    <i class="fas fa-filter"></i> Filter
+                </button>
+                <a href="advocates.php" class="btn btn-outline btn-sm" style="height: 38px; padding: 0 0.85rem; display: inline-flex; align-items: center; gap: 0.3rem; white-space: nowrap;" title="Reset Filters">
+                    <i class="fas fa-rotate-left"></i> Reset
+                </a>
+            </div>
         </div>
-        <div>
-            <label class="filter-label">Sort Order</label>
-            <select name="sort" class="filter-select">
-                <option value="id_desc" <?= $sort === 'id_desc' ? 'selected' : '' ?>>Newest ID (Default)</option>
-                <option value="updated" <?= $sort === 'updated' ? 'selected' : '' ?>>Last Updated (Recent First)</option>
-                <option value="created" <?= $sort === 'created' ? 'selected' : '' ?>>Registration Date (Newest)</option>
-                <option value="name" <?= $sort === 'name' ? 'selected' : '' ?>>Advocate Name (A-Z)</option>
-                <option value="id_asc" <?= $sort === 'id_asc' ? 'selected' : '' ?>>Oldest ID</option>
-            </select>
-        </div>
-        <div>
-            <label class="filter-label">Update Activity</label>
-            <select name="updated" class="filter-select">
-                <option value="">All Activity</option>
-                <option value="any" <?= $updatedPeriod === 'any' ? 'selected' : '' ?>>Updated Profiles Only</option>
-                <option value="today" <?= $updatedPeriod === 'today' ? 'selected' : '' ?>>Updated Today</option>
-                <option value="7days" <?= $updatedPeriod === '7days' ? 'selected' : '' ?>>Updated in Last 7 Days</option>
-                <option value="30days" <?= $updatedPeriod === '30days' ? 'selected' : '' ?>>Updated in Last 30 Days</option>
-            </select>
-        </div>
-        <div>
-            <label class="filter-label">State Bar Council</label>
-            <select name="state" class="filter-select">
-                <option value="">All States</option>
-                <?php foreach ($states as $sCode => $sName): ?>
-                    <option value="<?= sanitize($sCode) ?>" <?= $state === $sCode ? 'selected' : '' ?>><?= sanitize($sName) ?></option>
-                <?php endforeach; ?>
-            </select>
-        </div>
-        <div>
-            <label class="filter-label">Verification / Plan</label>
-            <select name="plan" class="filter-select">
-                <option value="">All Plans</option>
-                <option value="basic" <?= $plan === 'basic' ? 'selected' : '' ?>>Basic (Public Record)</option>
-                <option value="registered" <?= $plan === 'registered' ? 'selected' : '' ?>>Registered</option>
-                <option value="verified" <?= $plan === 'verified' ? 'selected' : '' ?>>Verified</option>
-            </select>
-        </div>
-        <div>
-            <label class="filter-label">Status / Type</label>
-            <select name="type" class="filter-select">
-                <option value="">All Statuses</option>
-                <option value="PENDING" <?= $type === 'PENDING' ? 'selected' : '' ?>>Pending Verification</option>
-                <option value="ACTIVE" <?= $type === 'ACTIVE' ? 'selected' : '' ?>>Active / Approved</option>
-                <option value="VERIFIED" <?= $type === 'VERIFIED' ? 'selected' : '' ?>>Verified</option>
-                <option value="BLOCK" <?= $type === 'BLOCK' ? 'selected' : '' ?>>Blocked</option>
-            </select>
-        </div>
-        <div>
-            <label class="filter-label">Per Page</label>
-            <select name="limit" class="filter-select" onchange="this.form.submit()">
-                <option value="10" <?= $perPage === 10 ? 'selected' : '' ?>>10 records</option>
-                <option value="25" <?= $perPage === 25 ? 'selected' : '' ?>>25 records (Default)</option>
-                <option value="50" <?= $perPage === 50 ? 'selected' : '' ?>>50 records</option>
-                <option value="100" <?= $perPage === 100 ? 'selected' : '' ?>>100 records</option>
-            </select>
-        </div>
-        <div style="display: flex; gap: 0.5rem;">
-            <button type="submit" class="btn btn-primary" style="height: 40px; white-space: nowrap;"><i class="fas fa-filter"></i> Filter</button>
-            <a href="advocates.php" class="btn btn-outline" style="height: 40px; white-space: nowrap;">Reset</a>
+
+        <!-- Line 2: Refinements (Sort, Activity, Plan, Limit) & Real-time Record Count -->
+        <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; justify-content: space-between; padding-top: 0.5rem; border-top: 1px solid #f1f5f9;">
+            <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; flex: 1;">
+                <div style="min-width: 140px;">
+                    <select name="sort" class="filter-select" style="height: 32px; font-size: 0.8rem; padding: 0.2rem 0.6rem;">
+                        <option value="id_desc" <?= $sort === 'id_desc' ? 'selected' : '' ?>>Sort: Newest ID</option>
+                        <option value="updated" <?= $sort === 'updated' ? 'selected' : '' ?>>Sort: Recently Updated</option>
+                        <option value="created" <?= $sort === 'created' ? 'selected' : '' ?>>Sort: Registration Date</option>
+                        <option value="name" <?= $sort === 'name' ? 'selected' : '' ?>>Sort: Name (A-Z)</option>
+                        <option value="id_asc" <?= $sort === 'id_asc' ? 'selected' : '' ?>>Sort: Oldest ID</option>
+                    </select>
+                </div>
+
+                <div style="min-width: 140px;">
+                    <select name="updated" class="filter-select" style="height: 32px; font-size: 0.8rem; padding: 0.2rem 0.6rem;">
+                        <option value="">Activity: All</option>
+                        <option value="any" <?= $updatedPeriod === 'any' ? 'selected' : '' ?>>Updated Profiles Only</option>
+                        <option value="today" <?= $updatedPeriod === 'today' ? 'selected' : '' ?>>Updated Today</option>
+                        <option value="7days" <?= $updatedPeriod === '7days' ? 'selected' : '' ?>>Updated Last 7 Days</option>
+                        <option value="30days" <?= $updatedPeriod === '30days' ? 'selected' : '' ?>>Updated Last 30 Days</option>
+                    </select>
+                </div>
+
+                <div style="min-width: 120px;">
+                    <select name="plan" class="filter-select" style="height: 32px; font-size: 0.8rem; padding: 0.2rem 0.6rem;">
+                        <option value="">Plan: All</option>
+                        <option value="basic" <?= $plan === 'basic' ? 'selected' : '' ?>>Basic (Public)</option>
+                        <option value="registered" <?= $plan === 'registered' ? 'selected' : '' ?>>Registered</option>
+                        <option value="verified" <?= $plan === 'verified' ? 'selected' : '' ?>>Verified</option>
+                    </select>
+                </div>
+
+                <div style="display: flex; align-items: center; gap: 0.35rem;">
+                    <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase;">Show:</span>
+                    <select name="limit" class="filter-select" style="height: 32px; font-size: 0.8rem; padding: 0.2rem 0.5rem; width: auto;" onchange="this.form.submit()">
+                        <option value="10" <?= $perPage === 10 ? 'selected' : '' ?>>10 records</option>
+                        <option value="25" <?= $perPage === 25 ? 'selected' : '' ?>>25 records</option>
+                        <option value="50" <?= $perPage === 50 ? 'selected' : '' ?>>50 records</option>
+                        <option value="100" <?= $perPage === 100 ? 'selected' : '' ?>>100 records</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Result Count Badge on Right of Line 2 -->
+            <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--text-muted);">
+                <span>Showing <strong style="color: var(--primary);"><?= number_format($startItem) ?>–<?= number_format($endItem) ?></strong> of <strong style="color: var(--primary);"><?= number_format($totalCount) ?></strong></span>
+                <span class="badge" style="background: var(--bg-alt); color: var(--text-muted); font-size: 0.72rem; padding: 0.2rem 0.5rem; border-radius: 9999px; border: 1px solid var(--border-color);">Page <?= $page ?>/<?= $totalPages ?></span>
+            </div>
         </div>
     </form>
 </div>
@@ -431,14 +475,14 @@ $endItem = min($offset + $perPage, $totalCount);
 <form method="POST" action="advocates.php<?= !empty($_SERVER['QUERY_STRING']) ? '?' . htmlspecialchars($_SERVER['QUERY_STRING']) : '' ?>" id="bulkAdvocatesForm" onsubmit="return confirmBulkAction();">
 
 <!-- Bulk Action Toolbar -->
-<div class="stat-box" style="margin-bottom: 1rem; padding: 1rem 1.25rem; background: #f8fafc; border: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+<div class="stat-box" style="margin-bottom: 0.75rem; padding: 0.75rem 1rem; background: #f8fafc; border: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
     <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
         <div style="display: flex; align-items: center; gap: 0.5rem; font-weight: 600; font-size: 0.875rem; color: #1e293b;">
             <i class="fas fa-tasks" style="color: var(--primary);"></i>
             <span>Bulk Actions:</span>
             <span id="selectedCountBadge" class="badge" style="background: #e2e8f0; color: #475569; font-size: 0.75rem; padding: 0.25rem 0.6rem; border-radius: 9999px;">0 Selected</span>
         </div>
-        <select name="bulk_action" id="bulkActionSelect" class="filter-select" style="min-width: 260px; height: 38px; font-size: 0.85rem;" onchange="handleBulkSelectChange()">
+        <select name="bulk_action" id="bulkActionSelect" class="filter-select" style="min-width: 260px; height: 36px; font-size: 0.85rem;" onchange="handleBulkSelectChange()">
             <option value="">-- Choose Bulk Action --</option>
             <optgroup label="SMS Notifications">
                 <option value="bulk_sms_docs">📨 Send SMS: PENDING for Documents</option>
@@ -453,35 +497,19 @@ $endItem = min($offset + $perPage, $totalCount);
                 <option value="bulk_block">Block Selected</option>
             </optgroup>
         </select>
-        <button type="submit" id="applyBulkBtn" name="apply_bulk" class="btn btn-primary btn-sm" style="height: 38px; padding: 0 1rem; display: inline-flex; align-items: center; gap: 0.4rem;" disabled>
+        <button type="submit" id="applyBulkBtn" name="apply_bulk" class="btn btn-primary btn-sm" style="height: 36px; padding: 0 1rem; display: inline-flex; align-items: center; gap: 0.4rem;" disabled>
             <i class="fas fa-play"></i> Apply to Selected
         </button>
     </div>
     <div style="display: flex; align-items: center; gap: 0.5rem;">
-        <button type="submit" name="bulk_action_all_pending" value="1" class="btn btn-warning btn-sm" style="height: 38px; background: #f59e0b; border-color: #f59e0b; color: #fff; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem;" onclick="return confirm('Send PENDING for Documents SMS to ALL pending advocates (up to 150 pending records)?');">
+        <button type="submit" name="bulk_action_all_pending" value="1" class="btn btn-warning btn-sm" style="height: 36px; background: #f59e0b; border-color: #f59e0b; color: #fff; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem;" onclick="return confirm('Send PENDING for Documents SMS to ALL pending advocates (up to 150 pending records)?');">
             <i class="fas fa-paper-plane"></i> Send Docs SMS to All Pending (<?= number_format($pendingCount) ?>)
         </button>
     </div>
 </div>
 
-<!-- Table Header Sub-bar: Showing X - Y of Z + Quick 10/25/50 Switcher -->
-<div style="display: flex; justify-content: space-between; align-items: center; padding: 0.75rem 1rem; background: #ffffff; border: 1px solid var(--border-color); border-bottom: none; border-radius: var(--radius-md) var(--radius-md) 0 0; font-size: 0.8125rem; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem;">
-    <div style="color: var(--text-muted); display: flex; align-items: center; gap: 0.5rem;">
-        <i class="fas fa-list-check" style="color: var(--brand-red);"></i>
-        <span>Showing <strong style="color: var(--primary);"><?= number_format($startItem) ?></strong> – <strong style="color: var(--primary);"><?= number_format($endItem) ?></strong> of <strong style="color: var(--primary);"><?= number_format($totalCount) ?></strong> advocates</span>
-        <span class="badge" style="background: var(--bg-alt); color: var(--text-muted); border: 1px solid var(--border-color); font-size: 0.72rem;">Page <?= $page ?> of <?= $totalPages ?></span>
-    </div>
-    <div style="display: flex; align-items: center; gap: 0.35rem;">
-        <span style="color: var(--text-muted); font-size: 0.75rem; font-weight: 700; text-transform: uppercase;">Show per page:</span>
-        <a href="?<?= http_build_query(array_merge($_GET, ['limit' => 10, 'page' => 1])) ?>" class="btn btn-sm <?= $perPage === 10 ? 'btn-primary' : 'btn-outline' ?>" style="padding: 0.2rem 0.55rem; font-size: 0.75rem; font-weight: 700; border-radius: 6px;">10</a>
-        <a href="?<?= http_build_query(array_merge($_GET, ['limit' => 25, 'page' => 1])) ?>" class="btn btn-sm <?= $perPage === 25 ? 'btn-primary' : 'btn-outline' ?>" style="padding: 0.2rem 0.55rem; font-size: 0.75rem; font-weight: 700; border-radius: 6px;">25</a>
-        <a href="?<?= http_build_query(array_merge($_GET, ['limit' => 50, 'page' => 1])) ?>" class="btn btn-sm <?= $perPage === 50 ? 'btn-primary' : 'btn-outline' ?>" style="padding: 0.2rem 0.55rem; font-size: 0.75rem; font-weight: 700; border-radius: 6px;">50</a>
-        <a href="?<?= http_build_query(array_merge($_GET, ['limit' => 100, 'page' => 1])) ?>" class="btn btn-sm <?= $perPage === 100 ? 'btn-primary' : 'btn-outline' ?>" style="padding: 0.2rem 0.55rem; font-size: 0.75rem; font-weight: 700; border-radius: 6px;">100</a>
-    </div>
-</div>
-
 <!-- Table -->
-<div class="stat-box" style="padding: 0; overflow: hidden; border-top-left-radius: 0; border-top-right-radius: 0;">
+<div class="stat-box" style="padding: 0; overflow: hidden; border-radius: 12px; border: 1px solid #e2e8f0;">
     <div class="table-responsive">
         <table class="admin-table">
             <thead>

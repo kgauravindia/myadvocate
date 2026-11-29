@@ -31,6 +31,28 @@ if (empty($_SESSION['admin_indexes_verified'])) {
     }
 }
 
+// Automatic database cleanup for corrupted HTML entities (&amp;amp; / &amp;) in text fields across all advocates
+if (empty($_SESSION['admin_entities_cleaned']) || isset($_GET['clean_entities'])) {
+    try {
+        $db = getDB();
+        $db->exec("UPDATE advocate 
+            SET practice_area = REPLACE(REPLACE(REPLACE(REPLACE(practice_area, '&amp;', '&'), '&amp;', '&'), '&amp;', '&'), '&amp;', '&') 
+            WHERE practice_area LIKE '%&amp;%'");
+        $db->exec("UPDATE advocate 
+            SET about = REPLACE(REPLACE(REPLACE(REPLACE(about, '&amp;', '&'), '&amp;', '&'), '&amp;', '&'), '&amp;', '&') 
+            WHERE about LIKE '%&amp;%'");
+        $db->exec("UPDATE advocate 
+            SET name = REPLACE(REPLACE(REPLACE(REPLACE(name, '&amp;', '&'), '&amp;', '&'), '&amp;', '&'), '&amp;', '&') 
+            WHERE name LIKE '%&amp;%'");
+        $db->exec("UPDATE advocate_config 
+            SET config_value = REPLACE(REPLACE(REPLACE(REPLACE(config_value, '&amp;', '&'), '&amp;', '&'), '&amp;', '&'), '&amp;', '&') 
+            WHERE config_value LIKE '%&amp;%'");
+        $_SESSION['admin_entities_cleaned'] = true;
+    } catch (Throwable $e) {
+        $_SESSION['admin_entities_cleaned'] = true;
+    }
+}
+
 // Quick counter for pending grievances & verifications (Cached for 60s in session for blazing speed)
 $now = time();
 $cacheTime = $_SESSION['admin_nav_counts_time'] ?? 0;

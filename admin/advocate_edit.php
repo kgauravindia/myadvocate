@@ -106,8 +106,8 @@ if ($quickAction === 'verify' && $adv) {
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Personal Info
-    $name = sanitize($_POST['name'] ?? '');
-    $rName = sanitize($_POST['r_name'] ?? '');
+    $name = decodeHtmlEntities(trim($_POST['name'] ?? ''));
+    $rName = decodeHtmlEntities(trim($_POST['r_name'] ?? ''));
     $gender = sanitize($_POST['gender'] ?? 'Male');
     $dob = sanitize($_POST['dob'] ?? '');
     $email = sanitize($_POST['email'] ?? '');
@@ -134,7 +134,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $hcId = !empty($_POST['hc_id']) && is_numeric($_POST['hc_id']) ? (int)$_POST['hc_id'] : null;
     $aor = sanitize($_POST['aor'] ?? '');
     $whatsapp = sanitize($_POST['whatsapp'] ?? '');
-    $practiceArea = sanitize($_POST['practice_area'] ?? '');
+    $practiceArea = decodeHtmlEntities(trim($_POST['practice_area'] ?? ''));
 
     // Languages Known
     $languagesStr = sanitize($_POST['languages'] ?? 'Hindi, English');
@@ -142,7 +142,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $languagesStr = implode(', ', $languagesArr) ?: 'Hindi, English';
 
     $baCode = sanitize($_POST['ba_code'] ?? '');
-    $sittingAddress = sanitize($_POST['sitting_address'] ?? '');
+    $sittingAddress = decodeHtmlEntities(trim($_POST['sitting_address'] ?? ''));
 
     // Education & Academic Credentials
     $education = sanitize($_POST['education'] ?? '');
@@ -153,14 +153,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $collegeCode = sanitize($_POST['college_code'] ?? '');
 
     // Address Details
-    $address = sanitize($_POST['address'] ?? '');
-    $mohallaVillage = sanitize($_POST['mohalla_village'] ?? '');
+    $address = decodeHtmlEntities(trim($_POST['address'] ?? ''));
+    $mohallaVillage = decodeHtmlEntities(trim($_POST['mohalla_village'] ?? ''));
     $stateCode = sanitize($_POST['state_code'] ?? '');
     $districtCode = sanitize($_POST['district_code'] ?? '');
     $pincode = sanitize($_POST['pincode'] ?? '');
 
     // Settings & Privacy
-    $about = sanitize($_POST['about'] ?? '');
+    $about = decodeHtmlEntities(trim($_POST['about'] ?? ''));
     $planType = sanitize($_POST['plan_type'] ?? 'basic');
     $statusType = sanitize($_POST['type'] ?? 'PENDING');
     $mobileVis = sanitize($_POST['mobile_visibility'] ?? 'REGISTERED');

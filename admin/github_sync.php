@@ -380,13 +380,36 @@ if ($action) {
             $msg = "Invalid or expired CSRF security token.";
             $msgType = "error";
         }
-    } elseif ($_SERVER['REQUEST_METHOD'] === 'GET' && in_array($action, ['fetch', 'status', 'check', 'update', 'pull', 'log', 'force_pull', 'reset_pull', 'online_update', 'stash_pull'])) {
+    } elseif ($_SERVER['REQUEST_METHOD'] === 'GET' && in_array($action, ['fetch', 'status', 'check', 'update', 'pull', 'log', 'force_pull', 'reset_pull', 'online_update', 'stash_pull', 'clean_entities'])) {
         $validRequest = true;
     }
 }
 
 if ($validRequest) {
-    $requestedEngine = $_REQUEST['engine'] ?? '';
+    if ($action === 'clean_entities') {
+        try {
+            $db = getDB();
+            $c1 = $db->exec("UPDATE advocate 
+                SET practice_area = REPLACE(REPLACE(REPLACE(REPLACE(practice_area, '&amp;', '&'), '&amp;', '&'), '&amp;', '&'), '&amp;', '&') 
+                WHERE practice_area LIKE '%&amp;%'");
+            $c2 = $db->exec("UPDATE advocate 
+                SET about = REPLACE(REPLACE(REPLACE(REPLACE(about, '&amp;', '&'), '&amp;', '&'), '&amp;', '&'), '&amp;', '&') 
+                WHERE about LIKE '%&amp;%'");
+            $c3 = $db->exec("UPDATE advocate 
+                SET name = REPLACE(REPLACE(REPLACE(REPLACE(name, '&amp;', '&'), '&amp;', '&'), '&amp;', '&'), '&amp;', '&') 
+                WHERE name LIKE '%&amp;%'");
+            $c4 = $db->exec("UPDATE advocate_config 
+                SET config_value = REPLACE(REPLACE(REPLACE(REPLACE(config_value, '&amp;', '&'), '&amp;', '&'), '&amp;', '&'), '&amp;', '&') 
+                WHERE config_value LIKE '%&amp;%'");
+            $msg = "Database Cleaned Successfully! Fixed corrupted HTML entities: ({$c1} practice areas, {$c2} bios, {$c3} names, {$c4} config entries updated).";
+            $msgType = "success";
+            $commandOutput = "Executed deep entity normalization across advocate & advocate_config tables.";
+        } catch (Exception $e) {
+            $msg = "Database cleanup error: " . $e->getMessage();
+            $msgType = "error";
+        }
+    } else {
+        $requestedEngine = $_REQUEST['engine'] ?? '';
     if ($action === 'online_update' || $requestedEngine === 'online' || !$useCliMode) {
         // --- ONLINE API ENGINE EXECUTION (NO CLI REQUIRED / EMERGENCY BYPASS) ---
         $executedCommand = "GitHub Direct Update (Archive Extraction, ignoring app_new/)";
@@ -630,6 +653,26 @@ if ($validRequest) {
                 break;
         }
     }
+
+    // Auto-clean entities if code was pulled / updated successfully
+    if (in_array($action, ['pull', 'update', 'force_pull', 'stash_pull', 'online_update']) && $msgType === 'success') {
+        try {
+            $db = getDB();
+            $db->exec("UPDATE advocate 
+                SET practice_area = REPLACE(REPLACE(REPLACE(REPLACE(practice_area, '&amp;', '&'), '&amp;', '&'), '&amp;', '&'), '&amp;', '&') 
+                WHERE practice_area LIKE '%&amp;%'");
+            $db->exec("UPDATE advocate 
+                SET about = REPLACE(REPLACE(REPLACE(REPLACE(about, '&amp;', '&'), '&amp;', '&'), '&amp;', '&'), '&amp;', '&') 
+                WHERE about LIKE '%&amp;%'");
+            $db->exec("UPDATE advocate 
+                SET name = REPLACE(REPLACE(REPLACE(REPLACE(name, '&amp;', '&'), '&amp;', '&'), '&amp;', '&'), '&amp;', '&') 
+                WHERE name LIKE '%&amp;%'");
+            $db->exec("UPDATE advocate_config 
+                SET config_value = REPLACE(REPLACE(REPLACE(REPLACE(config_value, '&amp;', '&'), '&amp;', '&'), '&amp;', '&'), '&amp;', '&') 
+                WHERE config_value LIKE '%&amp;%'");
+        } catch (Throwable $dbCleanEx) {}
+    }
+}
 }
 
 // Calculate behind / ahead counts if in CLI mode
@@ -938,6 +981,9 @@ if ($useCliMode && $currentBranch !== 'unknown') {
             </a>
             <a href="github_sync.php?action=fetch" class="btn btn-dark" style="background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: #ffffff; padding: 0.7rem 1rem; font-size: 0.875rem; border-radius: 10px; display: inline-flex; align-items: center; gap: 0.4rem;">
                 <i class="fas fa-arrows-rotate"></i> Fetch References
+            </a>
+            <a href="github_sync.php?action=clean_entities" class="btn btn-dark" style="background: rgba(16, 185, 129, 0.2); border: 1px solid rgba(16, 185, 129, 0.4); color: #a7f3d0; padding: 0.7rem 1rem; font-size: 0.875rem; border-radius: 10px; display: inline-flex; align-items: center; gap: 0.4rem;" title="Clean &amp;amp;amp; and broken HTML entities across all database records">
+                <i class="fas fa-broom"></i> Clean Entities (&amp;)
             </a>
             <a href="github_sync.php?action=log" class="btn btn-dark" style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.15); color: #cbd5e1; padding: 0.7rem 0.9rem; font-size: 0.875rem; border-radius: 10px; display: inline-flex; align-items: center; gap: 0.4rem;">
                 <i class="fas fa-list-ul"></i> Commit Log

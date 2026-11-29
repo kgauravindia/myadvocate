@@ -173,7 +173,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $bcId = $advocate['bc_id'];
             $eDate = $advocate['e_date'];
         } else {
-            $name = sanitize($_POST['name'] ?? '');
+            $name = decodeHtmlEntities(trim($_POST['name'] ?? ''));
             $mobile = sanitize($_POST['mobile'] ?? '');
             $eNo = sanitize($_POST['e_no'] ?? '');
             $bcId = sanitize($_POST['bc_id'] ?? '');
@@ -187,7 +187,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         // Editable fields
-        $rName = sanitize($_POST['r_name'] ?? '');
+        $rName = decodeHtmlEntities(trim($_POST['r_name'] ?? ''));
         $gender = sanitize($_POST['gender'] ?? 'Male');
         $dob = sanitize($_POST['dob'] ?? '');
         $email = sanitize($_POST['email'] ?? '');
@@ -205,9 +205,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $hcId = !empty($_POST['hc_id']) && is_numeric($_POST['hc_id']) ? (int)$_POST['hc_id'] : null;
         $aor = sanitize($_POST['aor'] ?? '');
 
-        $practiceArea = sanitize($_POST['practice_area'] ?? '');
+        $practiceArea = decodeHtmlEntities(trim($_POST['practice_area'] ?? ''));
         $baCode = sanitize($_POST['ba_code'] ?? '');
-        $sittingAddress = sanitize($_POST['sitting_address'] ?? '');
+        $sittingAddress = decodeHtmlEntities(trim($_POST['sitting_address'] ?? ''));
 
         // Education & Academic Credentials
         $education = sanitize($_POST['education'] ?? '');
@@ -220,12 +220,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Languages Known
         $languagesArr = [];
         if (!empty($_POST['languages_select']) && is_array($_POST['languages_select'])) {
-            $languagesArr = array_map('sanitize', $_POST['languages_select']);
+            $languagesArr = array_map('decodeHtmlEntities', $_POST['languages_select']);
         }
         if (!empty($_POST['languages'])) {
-            $rawLangs = explode(',', sanitize($_POST['languages']));
+            $rawLangs = explode(',', $_POST['languages']);
             foreach ($rawLangs as $rl) {
-                $trimmed = trim($rl);
+                $trimmed = trim(decodeHtmlEntities($rl));
                 if (!empty($trimmed) && !in_array($trimmed, $languagesArr)) {
                     $languagesArr[] = $trimmed;
                 }
@@ -238,8 +238,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         // Address details
-        $address = sanitize($_POST['address'] ?? '');
-        $mohallaVillage = sanitize($_POST['mohalla_village'] ?? '');
+        $address = decodeHtmlEntities(trim($_POST['address'] ?? ''));
+        $mohallaVillage = decodeHtmlEntities(trim($_POST['mohalla_village'] ?? ''));
         $stateCode = sanitize($_POST['state_code'] ?? ($advocate['state_code'] ?? ''));
         $districtCode = sanitize($_POST['district_code'] ?? ($advocate['district_code'] ?? ''));
         $pincode = sanitize($_POST['pincode'] ?? '');
@@ -248,7 +248,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $mobileVis = sanitize($_POST['mobile_visibility'] ?? 'REGISTERED');
         $emailVis = sanitize($_POST['email_visibility'] ?? 'REGISTERED');
         $addrVis = sanitize($_POST['address_visibility'] ?? 'PRIVATE');
-        $about = sanitize($_POST['about'] ?? '');
+        $about = decodeHtmlEntities(trim($_POST['about'] ?? ''));
 
         // Public Profile Handle / Slug
         $rawPublicUrl = sanitize($_POST['public_url'] ?? ($advocate['public_url'] ?? ''));

@@ -1,8 +1,24 @@
 <?php
 // includes/functions.php - Core Helper Functions
 
+function decodeHtmlEntities(?string $str): string {
+    if ($str === null || $str === '') return '';
+    if (strpos($str, '&') === false) return $str;
+    $prev = '';
+    $limit = 10;
+    while ($str !== $prev && $limit-- > 0) {
+        $prev = $str;
+        $str = html_entity_decode($str, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    }
+    return $str;
+}
+
 function sanitize($data): string {
-    return htmlspecialchars(trim((string)$data), ENT_QUOTES, 'UTF-8');
+    $str = trim((string)$data);
+    if (strpos($str, '&') !== false) {
+        $str = decodeHtmlEntities($str);
+    }
+    return htmlspecialchars($str, ENT_QUOTES, 'UTF-8');
 }
 
 function getStates(): array {
@@ -478,10 +494,11 @@ function getPracticeAreaIcon(string $practice): string {
 function parsePracticeAreas(?string $raw): array {
     if (empty($raw)) return ['General Practice', 'Civil Law'];
     if (trim($raw) === 'Array') return ['Civil Law', 'Criminal Law', 'Constitutional Law'];
+    $raw = decodeHtmlEntities($raw);
     $parts = explode(',', $raw);
     $cleaned = [];
     foreach ($parts as $p) {
-        $p = trim($p);
+        $p = trim(decodeHtmlEntities($p));
         if ($p && $p !== 'Array') $cleaned[] = $p;
     }
     return !empty($cleaned) ? $cleaned : ['Civil Law', 'Property Law', 'Criminal Litigation'];
@@ -871,7 +888,7 @@ function getAdvocatePracticeAreas(): array {
     $rows = getAdvocateConfigs('practice_area');
     $areas = [];
     foreach ($rows as $r) {
-        $val = trim($r['config_value']);
+        $val = trim(decodeHtmlEntities($r['config_value'] ?? ''));
         if (!empty($val) && !in_array($val, $areas)) {
             $areas[] = $val;
         }
@@ -886,7 +903,7 @@ function getAdvocateLanguages(): array {
     $rows = getAdvocateConfigs('language');
     $languages = [];
     foreach ($rows as $r) {
-        $val = trim($r['config_value']);
+        $val = trim(decodeHtmlEntities($r['config_value'] ?? ''));
         if (!empty($val) && !in_array($val, $languages)) {
             $languages[] = $val;
         }

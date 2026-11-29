@@ -10,7 +10,7 @@ $msg = '';
 $err = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $name = sanitize($_POST['name'] ?? '');
+    $name = decodeHtmlEntities(trim($_POST['name'] ?? ''));
     $mobile = sanitize($_POST['mobile'] ?? '');
     $email = sanitize($_POST['email'] ?? '');
     $stateCode = sanitize($_POST['state_code'] ?? '');
@@ -18,7 +18,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $eNo = sanitize($_POST['e_no'] ?? '');
     $eYear = sanitize($_POST['e_year'] ?? '');
     $court = sanitize($_POST['court'] ?? 'CC');
-    $practiceArea = sanitize($_POST['practice_area'] ?? '');
+    $practiceArea = decodeHtmlEntities(trim($_POST['practice_area'] ?? ''));
     $planType = sanitize($_POST['plan_type'] ?? 'basic');
     $publicUrl = sanitize($_POST['public_url'] ?? '');
 

@@ -441,7 +441,7 @@ require_once INCLUDES_PATH . '/header.php';
             <div class="stat-box">
                 <h2 style="font-size: 1.25rem; margin-bottom: 1rem; color: var(--primary);"><i class="fas fa-file-lines" style="color: var(--brand-gold);"></i> About & Practice Overview</h2>
                 <p style="color: var(--text-main); line-height: 1.7; font-size: 0.9375rem;">
-                    <?= !empty($advocate['about']) ? nl2br(sanitize($advocate['about'])) : "Advocate " . sanitize($advocate['name'] ?: 'The Advocate') . " is a registered legal practitioner at the " . sanitize($courtName) . " in " . sanitize($districtName ?: 'their respective district') . ". With expertise across multiple branches of Indian Law including " . implode(', ', $practices) . ", they represent clients in trial court matters, dispute resolution, and legal documentation." ?>
+                    <?= !empty($advocate['about']) ? nl2br(sanitize($advocate['about'])) : "Advocate " . sanitize($advocate['name'] ?: 'The Advocate') . " is a registered legal practitioner at the " . sanitize($courtName) . " in " . sanitize($districtName ?: 'their respective district') . ". With expertise across multiple branches of Indian Law including " . implode(', ', array_map('sanitize', $practices)) . ", they represent clients in trial court matters, dispute resolution, and legal documentation." ?>
                 </p>
             </div>
 
