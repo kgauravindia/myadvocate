@@ -2,22 +2,29 @@
 // calendars.php - High Court & Civil Court Official Calendars
 require_once __DIR__ . '/config/app.php';
 
-$pageTitle = "Court Calendars 2026 - High Courts & Supreme Court Holidays";
-$pageDescription = "Download official 2026 and historical holiday calendars for the Supreme Court of India, Patna High Court, and Indian Civil Courts.";
+$pageTitle = "Court Calendars 2027 - High Courts & Supreme Court Holidays";
+$pageDescription = "Download official 2027 and historical holiday calendars for the Supreme Court of India, Patna High Court, and Indian Civil Courts.";
 
 $calendars = [
     [
         'title' => 'Civil Court of Bihar, High Court of Judicature At Patna and SCI',
-        'year' => '2026',
-        'file' => '2026.pdf',
+        'year' => '2027',
+        'file' => '2027.pdf',
         'status' => 'Current Year',
         'is_current' => true
     ],
     [
         'title' => 'Civil Court of Bihar, High Court of Judicature At Patna and SCI',
+        'year' => '2026',
+        'file' => '2026.pdf',
+        'status' => 'Previous Year',
+        'is_current' => false
+    ],
+    [
+        'title' => 'Civil Court of Bihar, High Court of Judicature At Patna and SCI',
         'year' => '2025',
         'file' => '2025.pdf',
-        'status' => 'Previous Year',
+        'status' => 'Archive',
         'is_current' => false
     ],
     [
@@ -60,15 +67,20 @@ require_once INCLUDES_PATH . '/header.php';
                     <i class="fas fa-calendar-days"></i> Official Working Days & Holidays
                 </span>
                 <h1 style="font-size: 2.1rem; color: var(--primary); margin-top: 0.25rem;">
-                    Indian Court Calendars (2022 – 2026)
+                    Indian Court Calendars (2022 – 2027)
                 </h1>
                 <p style="color: var(--text-muted); font-size: 0.95rem; max-width: 680px; margin-top: 0.25rem;">
                     Official PDF schedules detailing vacation sittings, judicial working days, gazetted national holidays, and regional festival breaks for the Supreme Court of India, Patna High Court, and subordinate district courts.
                 </p>
             </div>
-            <a href="2026.pdf" target="_blank" class="btn btn-primary">
-                <i class="fas fa-file-pdf"></i> Download 2026 Calendar
-            </a>
+            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                <a href="calander-2027.php" class="btn btn-outline">
+                    <i class="fas fa-globe"></i> View Interactive 2027
+                </a>
+                <a href="2027.pdf" target="_blank" class="btn btn-primary">
+                    <i class="fas fa-file-pdf"></i> Download 2027 Calendar
+                </a>
+            </div>
         </div>
     </div>
 
