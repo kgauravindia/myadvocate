@@ -510,6 +510,9 @@ body {
     width: auto;
     object-fit: contain;
     flex-shrink: 0;
+    border: 1.5px solid #1e293b;
+    border-radius: 4px;
+    background: #ffffff;
 }
 .promo-mid {
     flex: 1;
@@ -855,7 +858,7 @@ body {
                         </div>
                     </div>
                     <div class="qr-box">
-                        <div class="qr-label">Follow Us<br>@MyAdvIndia</div>
+                        <div class="qr-label">Follow Us<br>@MyAdvocateAI</div>
                         <img src="assets/images/calendar/qr-myadv.png" alt="QR Code">
                     </div>
                 </div>
@@ -956,7 +959,7 @@ body {
                 </table>
 
                 <div class="p2-social-bar">
-                    <strong style="font-size: 8pt; color: #0f172a;">@MyAdvIndia</strong>
+                    <strong style="font-size: 8pt; color: #0f172a;">@MyAdvocateAI</strong>
                     <img src="assets/images/calendar/google-play.png" alt="Google Play" class="gplay-img">
                     <img src="assets/images/calendar/social-icons.png" alt="Social" class="social-strip-img">
                 </div>
