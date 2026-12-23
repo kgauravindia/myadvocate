@@ -184,6 +184,14 @@ function getVerificationBadge(array $advocate): array {
             'icon' => 'fa-ban',
             'desc' => 'Profile blocked'
         ];
+    } elseif ($status === 'hidden') {
+        return [
+            'type' => 'hidden',
+            'label' => 'Hidden from Public',
+            'badge_class' => 'badge-basic',
+            'icon' => 'fa-eye-slash',
+            'desc' => 'Profile hidden from public directory by advocate'
+        ];
     } elseif ($plan === 'verified' || $status === 'verified' || ($advocate['premium_member'] ?? 0) == 1) {
         return [
             'type' => 'verified',

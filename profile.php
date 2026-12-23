@@ -178,7 +178,8 @@ if ($advocate) {
     $advType = strtoupper(trim((string)($advocate['type'] ?? '')));
     $advStatus = strtoupper(trim((string)($advocate['status'] ?? '')));
     $isOwner = !empty($_SESSION['advocate_id']) && (int)$_SESSION['advocate_id'] === (int)$advocate['id'];
-    if (!$isOwner && ($advStatus === 'BLOCK' || in_array($advType, ['BLOCK', 'DIED']))) {
+    $isAdmin = !empty($_SESSION['admin_id']);
+    if (!$isOwner && !$isAdmin && ($advStatus === 'BLOCK' || in_array($advType, ['BLOCK', 'DIED', 'HIDDEN']))) {
         $advocate = null;
     }
 }
@@ -273,6 +274,12 @@ require_once INCLUDES_PATH . '/header.php';
 ?>
 
 <div class="container" style="padding-top: 2rem; padding-bottom: 4rem;">
+    <?php if (strtoupper(trim((string)($advocate['type'] ?? ''))) === 'HIDDEN'): ?>
+        <div class="alert-admin" style="background: #fef3c7; border: 1px solid #fcd34d; color: #92400e; padding: 0.85rem 1.15rem; border-radius: var(--radius-md); margin-bottom: 1.25rem; display: flex; align-items: center; gap: 0.65rem; font-size: 0.9rem; font-weight: 600;">
+            <i class="fas fa-eye-slash" style="font-size: 1.1rem;"></i>
+            <span>This profile is currently <strong>HIDDEN</strong> from public view and search results. Only you (or an administrator) can see this preview.</span>
+        </div>
+    <?php endif; ?>
     <!-- Breadcrumbs -->
     <nav style="font-size: 0.8125rem; color: var(--text-muted); margin-bottom: 1.25rem;">
         <a href="./">Home</a> &bull; 

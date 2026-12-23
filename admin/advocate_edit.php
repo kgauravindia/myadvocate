@@ -905,6 +905,7 @@ $courtsList = getCourtsList();
                         <option value="PENDING" <?= ($adv['type'] ?? '') === 'PENDING' ? 'selected' : '' ?>>PENDING (Unapproved / Under Review)</option>
                         <option value="ACTIVE" <?= ($adv['type'] ?? '') === 'ACTIVE' ? 'selected' : '' ?>>ACTIVE (Approved &amp; Published)</option>
                         <option value="VERIFIED" <?= ($adv['type'] ?? '') === 'VERIFIED' ? 'selected' : '' ?>>VERIFIED (Verified Advocate)</option>
+                        <option value="HIDDEN" <?= ($adv['type'] ?? '') === 'HIDDEN' ? 'selected' : '' ?>>HIDDEN (Hidden from Public by Advocate)</option>
                         <option value="BLOCK" <?= ($adv['type'] ?? '') === 'BLOCK' ? 'selected' : '' ?>>BLOCK (Suspended)</option>
                         <option value="DIED" <?= ($adv['type'] ?? '') === 'DIED' ? 'selected' : '' ?>>DIED (Deceased)</option>
                     </select>

@@ -405,6 +405,7 @@ $endItem = min($offset + $perPage, $totalCount);
                     <option value="PENDING" <?= $type === 'PENDING' ? 'selected' : '' ?>>Pending Verification</option>
                     <option value="ACTIVE" <?= $type === 'ACTIVE' ? 'selected' : '' ?>>Active / Approved</option>
                     <option value="VERIFIED" <?= $type === 'VERIFIED' ? 'selected' : '' ?>>Verified</option>
+                    <option value="HIDDEN" <?= $type === 'HIDDEN' ? 'selected' : '' ?>>Hidden from Public</option>
                     <option value="BLOCK" <?= $type === 'BLOCK' ? 'selected' : '' ?>>Blocked</option>
                 </select>
             </div>

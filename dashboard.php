@@ -31,7 +31,7 @@ if (!$advocate) {
 recordAdvocateSeen($advId);
 
 $isLocked = (
-    (!empty($advocate['type']) && strtoupper($advocate['type']) === 'ACTIVE') ||
+    (!empty($advocate['type']) && in_array(strtoupper(trim((string)$advocate['type'])), ['ACTIVE', 'HIDDEN'], true)) ||
     (!empty($advocate['status']) && strtoupper($advocate['status']) === 'ACTIVE') ||
     in_array(strtolower($advocate['plan_type'] ?? ''), ['registered', 'verified'])
 );
@@ -250,6 +250,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $addrVis = sanitize($_POST['address_visibility'] ?? 'PRIVATE');
         $about = decodeHtmlEntities(trim($_POST['about'] ?? ''));
 
+        // Profile Public Visibility (Only toggleable between ACTIVE and HIDDEN when profile is ACTIVE or HIDDEN)
+        $currentAdvType = strtoupper(trim((string)($advocate['type'] ?? '')));
+        $newAdvType = $advocate['type'] ?? 'PENDING';
+        if (in_array($currentAdvType, ['ACTIVE', 'HIDDEN'], true) && isset($_POST['profile_visibility'])) {
+            $reqVis = strtoupper(trim((string)$_POST['profile_visibility']));
+            if (in_array($reqVis, ['ACTIVE', 'HIDDEN'], true)) {
+                $newAdvType = $reqVis;
+            }
+        }
+
         // Public Profile Handle / Slug
         $rawPublicUrl = sanitize($_POST['public_url'] ?? ($advocate['public_url'] ?? ''));
         $publicUrl = preg_replace('/[^a-zA-Z0-9_\-\.]/', '', strtolower(trim($rawPublicUrl)));
@@ -271,7 +281,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 practice_area = ?, languages = ?, ba_code = ?, sitting_address = ?,
                 education = ?, univ_code = ?, college_code = ?,
                 address = ?, mohalla_village = ?, state_code = ?, district_code = ?, pincode = ?,
-                mobile_visibility = ?, email_visibility = ?, address_visibility = ?, about = ?, public_url = ?,
+                mobile_visibility = ?, email_visibility = ?, address_visibility = ?, about = ?, public_url = ?, type = ?,
                 updated_at = NOW() 
                 WHERE id = ?");
             $updateStmt->execute([
@@ -280,7 +290,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $practiceArea, $languagesStr, $baCode, $sittingAddress,
                 $education, $univCode, $collegeCode,
                 $address, $mohallaVillage, $stateCode, $districtCode, $pincode,
-                $mobileVis, $emailVis, $addrVis, $about, $publicUrl,
+                $mobileVis, $emailVis, $addrVis, $about, $publicUrl, $newAdvType,
                 $advId
             ]);
             $msg = "Profile details successfully updated and saved.";
@@ -313,6 +323,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (($advocate['pincode'] ?? '') !== $pincode) $changedFields['pincode'] = $pincode;
             if (($advocate['about'] ?? '') !== $about) $changedFields['about'] = 'Updated About & Practice Overview';
             if (($advocate['public_url'] ?? '') !== $publicUrl) $changedFields['public_url'] = $publicUrl;
+            if (strtoupper(trim((string)($advocate['type'] ?? ''))) !== strtoupper(trim((string)$newAdvType))) $changedFields['profile_visibility'] = $newAdvType;
             if (empty($changedFields)) {
                 $changedFields = ['Profile Details (Saved)'];
             }
@@ -342,7 +353,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $isLocked = (
-    (!empty($advocate['type']) && strtoupper($advocate['type']) === 'ACTIVE') ||
+    (!empty($advocate['type']) && in_array(strtoupper(trim((string)$advocate['type'])), ['ACTIVE', 'HIDDEN'], true)) ||
     (!empty($advocate['status']) && strtoupper($advocate['status']) === 'ACTIVE') ||
     in_array(strtolower($advocate['plan_type'] ?? ''), ['registered', 'verified'])
 );
@@ -432,6 +443,18 @@ require_once INCLUDES_PATH . '/header.php';
                 <div style="font-weight: 700; font-size: 0.95rem; margin-bottom: 0.2rem; color: #78350f;">Profile Under Manual Verification</div>
                 <div style="font-size: 0.875rem; color: #92400e; line-height: 1.45;">
                     Your advocate registration has been recorded and is currently awaiting manual authentication by our administration team. Your dashboard tools remain operational, and your verified badge will activate upon approval.
+                </div>
+            </div>
+        </div>
+    <?php endif; ?>
+
+    <?php if (strtoupper(trim((string)($advocate['type'] ?? ''))) === 'HIDDEN'): ?>
+        <div class="stat-box" style="margin-bottom: 1.5rem; background: #f8fafc; border: 1px solid #cbd5e1; color: #334155; padding: 1rem 1.25rem; border-radius: var(--radius-md); display: flex; align-items: flex-start; gap: 0.85rem;">
+            <i class="fas fa-eye-slash" style="color: #64748b; font-size: 1.35rem; margin-top: 0.15rem; flex-shrink: 0;"></i>
+            <div>
+                <div style="font-weight: 700; font-size: 0.95rem; margin-bottom: 0.2rem; color: #1e293b;">Your Profile is Currently Hidden from Public</div>
+                <div style="font-size: 0.875rem; color: #475569; line-height: 1.45;">
+                    Your profile is not visible in public search results or directory listings. You can switch it back to <strong>Visible (ACTIVE)</strong> anytime in the <strong>Contact Privacy &amp; Visibility</strong> section below.
                 </div>
             </div>
         </div>
@@ -1685,6 +1708,21 @@ require_once INCLUDES_PATH . '/header.php';
                                     <option value="PRIVATE" <?= ($advocate['address_visibility'] ?? '') === 'PRIVATE' ? 'selected' : '' ?>>Private</option>
                                 </select>
                             </div>
+
+                            <?php 
+                            $dashAdvType = strtoupper(trim((string)($advocate['type'] ?? '')));
+                            if (in_array($dashAdvType, ['ACTIVE', 'HIDDEN'], true)): 
+                            ?>
+                            <div>
+                                <label class="filter-label" style="font-weight: 700; color: #991b1b;">
+                                    <i class="fas fa-eye-slash" style="margin-right: 0.25rem;"></i> Public Profile Visibility
+                                </label>
+                                <select name="profile_visibility" class="filter-select" style="min-height: 42px; border-color: <?= $dashAdvType === 'HIDDEN' ? '#f59e0b' : '#10b981' ?>; font-weight: 600;">
+                                    <option value="ACTIVE" <?= $dashAdvType === 'ACTIVE' ? 'selected' : '' ?>>Public / Visible (ACTIVE)</option>
+                                    <option value="HIDDEN" <?= $dashAdvType === 'HIDDEN' ? 'selected' : '' ?>>Hide Profile from Public (HIDDEN)</option>
+                                </select>
+                            </div>
+                            <?php endif; ?>
                         </div>
                     </div>
 
